@@ -6,6 +6,16 @@ A DeepSeek Harness (DSH) plugin for Windows that uses a **站斧 (ZhanFu) store 
 
 > This is an unofficial project, not affiliated with or endorsed by Coupang or 站斧. You are responsible for checking whether automation is allowed for your account and region and for following applicable terms and laws.
 
+## Install
+
+Open DSH's **Plugins → Add plugin**, paste this Git address, and press **Install**:
+
+```text
+github:ydj317/coupang-automation#v1.8.1
+```
+
+Use `github:ydj317/coupang-automation` to follow `main`. For local source modifications, clone the repository and choose that folder instead.
+
 ## Requirements
 
 - Windows 10 or 11

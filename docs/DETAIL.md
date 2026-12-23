@@ -6,6 +6,16 @@ Windows의 **站斧(ZhanFu) 점포 브라우저**로 쿠팡 상품을 검색하�
 
 > 이 프로젝트는 쿠팡 또는 站斧와 제휴하거나 공식 승인을 받은 것이 아닙니다. 자동화가 허용되는지와 관련 약관·법령 준수 여부는 사용자가 확인해야 합니다.
 
+## 설치
+
+DSH의 **플러그인(Plugins) → Add plugin** 입력란에 다음 Git 주소를 붙여넣고 **Install**을 누르면 복제 없이 설치할 수 있습니다.
+
+```text
+github:ydj317/coupang-automation#v1.8.1
+```
+
+최신 `main`을 따라가려면 `github:ydj317/coupang-automation`을 사용합니다. 소스를 수정하려면 저장소를 클론해 그 폴더를 설치 대상으로 지정하세요.
+
 ## 요구 사항
 
 - Windows 10/11

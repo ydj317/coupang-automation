@@ -6,6 +6,16 @@
 
 > 本项目是第三方开源项目，与酷澎或站斧没有合作或官方认可关系。自动购买是否适合您的账号、地区和用途，以及是否符合相关条款与法律，需要您自行确认并承担责任。
 
+## 安装
+
+打开 DSH 的**插件 (Plugins) → Add plugin**，粘贴以下 Git 地址并点击 **Install**，无需克隆仓库：
+
+```text
+github:ydj317/coupang-automation#v1.8.1
+```
+
+要跟随最新的 `main` 分支，可使用 `github:ydj317/coupang-automation`。如需修改源码，请克隆仓库并选择本地文件夹安装。
+
 ## 环境要求
 
 - Windows 10 或 11

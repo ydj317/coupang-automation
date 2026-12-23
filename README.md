@@ -27,6 +27,27 @@ Windows의 **站斧(ZhanFu) 점포 브라우저**를 이용해 쿠팡에서 상�
 
 ## 설치
 
+### 주소로 바로 설치 (권장)
+
+복제하거나 압축을 풀 필요 없이 DSH의 **Add plugin** 입력란에 GitHub 주소를 붙여넣으면 설치할 수 있습니다. Git 주소는 `pnpm`이 해석하는 설치 스펙입니다.
+
+1. DSH 왼쪽 사이드바에서 **플러그인(Plugins)** 을 엽니다.
+2. **Add plugin**을 누릅니다.
+3. 패키지 입력란에 아래 주소를 붙여넣고 **Install**을 누릅니다.
+
+   ```text
+   github:ydj317/coupang-automation#v1.8.1
+   ```
+
+   특정 버전을 고정하지 않고 `main`의 최신 변경을 따라가려면 `github:ydj317/coupang-automation`을 입력합니다. 재현 가능한 설치를 위해 릴리스 태그를 붙인 주소를 권장합니다.
+4. 설치가 끝나면 왼쪽 사이드바에 **쿠팡 자동화**가 나타납니다. 보이지 않으면 해당 플러그인을 활성화한 뒤 DSH를 새로고침합니다.
+
+에이전트에 맡길 때는 `plugin_manager`의 `install_bundle`에 `target: "github:ydj317/coupang-automation#v1.8.1"`을 전달하면 됩니다.
+
+> 2026-12-23 기준 `github:ydj317/coupang-automation#v1.8.0`을 `pnpm 11.21.0`으로 별도 임시 폴더에 설치해 번들 패치와 내장 Playwright가 포함되는 것을 확인했습니다. `v1.8.1`은 문서만 갱신한 버전입니다.
+
+### 폴더로 설치 (개발·로컬 수정용)
+
 ```powershell
 git clone https://github.com/ydj317/coupang-automation.git
 ```
@@ -35,7 +56,7 @@ git clone https://github.com/ydj317/coupang-automation.git
 2. **플러그인(Plugins) → Add plugin** 에서 클론한 폴더(또는 ZIP을 풀었다면 `package.json`이 있는 폴더)를 선택합니다.
 3. 설치가 끝나면 왼쪽 사이드바에 **쿠팡 자동화**가 나타납니다. 보이지 않으면 해당 플러그인을 활성화한 뒤 DSH를 새로고침합니다.
 
-에이전트에 설치를 맡길 때는 `plugin_manager`의 `install_bundle`에 그 폴더의 절대 경로를 전달하면 됩니다. 별도의 `npm install` 빌드 단계는 없습니다.
+소스를 직접 수정할 때는 이 방식을 사용하세요. 에이전트에 맡길 때는 `plugin_manager`의 `install_bundle`에 그 폴더의 절대 경로를 전달하면 됩니다. 별도의 `npm install` 빌드 단계는 없습니다.
 
 업데이트할 때는 클론한 폴더에서 `git pull`을 실행한 뒤 DSH에서 플러그인을 다시 불러오거나 새로고침합니다.
 
@@ -180,7 +201,7 @@ npm test
 
 This is a Windows-only DeepSeek Harness plugin for Coupang automation through 站斧 (ZhanFu) store browsers. **Fresh installs stop at checkout and never submit payment.** Real bank-transfer ordering is available only after you explicitly enable **Continue to order (bank transfer)** in settings.
 
-1. Clone this repository and choose its folder in DSH's **Plugins → Add plugin**.
+1. Open DSH's **Plugins → Add plugin** and enter `github:ydj317/coupang-automation#v1.8.1` (or `github:ydj317/coupang-automation` to follow `main`). Alternatively, clone this repository and choose its folder.
 2. Run 站斧 in WebDriver HTTP mode and ensure the store browser is logged in to Coupang.
 3. Optionally place your own `mall_id,mall_name,...` CSV at `%USERPROFILE%\.dsh\coupang-automation\stores.csv` or point `COUPANG_STORES_CSV` to it. No private store catalog is shipped; you can also enter a numeric store ID directly.
 4. Open **Coupang automation** in the sidebar. Read [README.en.md](README.en.md) for the full English guide.

@@ -27,6 +27,27 @@ A Windows DeepSeek Harness (DSH) plugin that uses a **站斧 (ZhanFu) store brow
 
 ## Install
 
+### Install by address (recommended)
+
+You can install directly from the **Add plugin** dialog without cloning or unpacking anything. The address is a Git spec understood by `pnpm`.
+
+1. Open **Plugins** in the DSH left sidebar.
+2. Select **Add plugin**.
+3. Paste this address into the package field and press **Install**:
+
+   ```text
+   github:ydj317/coupang-automation#v1.8.1
+   ```
+
+   To follow the latest changes on `main` without pinning a tag, use `github:ydj317/coupang-automation`. A release tag is recommended for a reproducible install.
+4. When installation finishes, **Coupang automation** appears in the left sidebar. If it does not, enable the plugin and refresh DSH.
+
+When an agent installs it, call `plugin_manager` `install_bundle` with `target: "github:ydj317/coupang-automation#v1.8.1"`.
+
+> As of 2026-12-23, `github:ydj317/coupang-automation#v1.8.0` was installed into a separate temporary directory with `pnpm 11.21.0`; the bundle patch and bundled Playwright were present. `v1.8.1` updates documentation only.
+
+### Install from a local folder (development or local modifications)
+
 ```powershell
 git clone https://github.com/ydj317/coupang-automation.git
 ```
@@ -35,7 +56,7 @@ git clone https://github.com/ydj317/coupang-automation.git
 2. In **Plugins → Add plugin**, choose the cloned directory (or the extracted folder containing `package.json`).
 3. After installation, **Coupang automation** appears in the left sidebar. If it does not, enable the plugin and refresh DSH.
 
-When an agent installs it, call `plugin_manager` `install_bundle` with the absolute directory path. There is no separate `npm install` or build step.
+Use this approach when editing the source. When an agent installs it from a folder, call `plugin_manager` `install_bundle` with the absolute directory path. There is no separate `npm install` or build step.
 
 To update, run `git pull` in the cloned directory, then reload the plugin or refresh DSH.
 
