@@ -6,6 +6,7 @@
  * 무통장입금(가상계좌) 주문을 생성하고 입금 계좌를 기록한다. 站斧 API와 CDP만 사용하므로
  * 별도의 Python 런타임이 필요 없다.
  */
+import { writeFileSync } from 'node:fs'
 import { chromium } from '../vendor/playwright-core/index.mjs'
 
 export const COUPANG_HOME = 'https://www.coupang.com/'
@@ -24,15 +25,16 @@ export const STEP_LABELS = [
 ]
 
 export class FlowError extends Error {
-  constructor(code, message, hint = '') {
+  constructor(code, message, hint = '', details = null) {
     super(message)
     this.name = 'FlowError'
     this.code = code
     this.hint = hint
+    this.details = details
   }
 
   toJSON() {
-    return { code: this.code, message: this.message, hint: this.hint }
+    return { code: this.code, message: this.message, hint: this.hint, ...(this.details ? { details: this.details } : {}) }
   }
 }
 
@@ -47,11 +49,11 @@ const sleep = (ms) => new Promise((resolvePromise) => setTimeout(resolvePromise,
 const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1))
 const randomBetween = (min, max) => min + Math.random() * (max - min)
 
-function parseCheckoutTotal(text) {
+export function parseCheckoutTotal(text) {
   const lines = String(text ?? '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
   let amount = null
   for (let index = 0; index < lines.length; index += 1) {
-    if (!/^총\s*결제\s*금액/.test(lines[index])) continue
+    if (!/^(?:총|최종)\s*결제\s*금액/.test(lines[index])) continue
     const inline = lines[index].match(/([\d,]+)\s*원/)
     if (inline) amount = Number(inline[1].replace(/,/g, ''))
     else if (lines[index + 1]) {
@@ -60,6 +62,44 @@ function parseCheckoutTotal(text) {
     }
   }
   return amount
+}
+
+/** 주문서 대신 표시되는 명시적 차단 문구. URL만으로는 성공을 판단하지 않는다. */
+export const CHECKOUT_BLOCKED_MARKERS = [
+  '주문을 진행할 수 없습니다',
+  '주문을 진행하실 수 없습니다',
+  '주문이 제한되었습니다',
+  '주문이 제한되어 있습니다',
+  '주문이 불가능합니다',
+  '결제를 진행할 수 없습니다',
+  '결제가 제한되었습니다',
+  '일시적인 오류로 이용이 불가능합니다',
+  '비정상적인 접근',
+]
+
+export function checkoutBlockedMarker(text) {
+  const body = String(text ?? '')
+  return CHECKOUT_BLOCKED_MARKERS.find((marker) => body.includes(marker)) ?? ''
+}
+
+/**
+ * 주문서 본문과 결제 버튼 존재 여부로 실제 화면 상태를 판정한다.
+ * - ready: 결제 버튼과 총 결제 금액이 모두 보임
+ * - blocked: 쿠팡이 주문 진행을 거부하는 안내 문구를 표시함
+ * - not_ready: 아직 로딩 중이거나 주문서가 아니므로 재확인/복구가 필요함
+ */
+export function classifyCheckoutState(text, { payButton = false } = {}) {
+  const body = String(text ?? '')
+  const marker = checkoutBlockedMarker(body)
+  const hasPayButton = Boolean(payButton)
+  if (marker) return { state: 'blocked', marker, hasPayButton, hasTotal: false }
+  const hasTotal = parseCheckoutTotal(body) !== null
+  return {
+    state: hasPayButton && hasTotal ? 'ready' : 'not_ready',
+    marker: '',
+    hasPayButton,
+    hasTotal,
+  }
 }
 
 function kstFromEpoch(value) {
@@ -140,6 +180,10 @@ export class CoupangFlow {
     this.orderInfo = null
     this.imageBlockingActive = false
     this.imageBlockedCount = 0
+    this.recoveries = []
+    this.lastCheckoutState = null
+    this.checkoutWaitMs = 15000
+    this.checkoutReloadLimit = 2
   }
 
   /** 주문까지 진행할 때는 기본적으로 시간을 아끼는 빠른 경로를 사용한다. */
@@ -204,15 +248,42 @@ export class CoupangFlow {
     return null
   }
 
+  recordRecovery(kind, detail) {
+    this.recoveries.push({ kind, detail, at: new Date().toISOString() })
+  }
+
   async shot(name) {
     // 빠른 주문 모드에서는 성공 화면과 실패 화면만 남긴다(중간 캡처는 시간이 오래 걸린다).
     if (this.isFastOrder() && name !== '06_order.png' && name !== '99_error.png') return
+    const output = `${this.dir}/${name}`
     try {
-      await this.page.screenshot({ path: `${this.dir}/${name}`, fullPage: false, timeout: 20000 })
+      await this.page.screenshot({ path: output, fullPage: false, timeout: 10000 })
       this.screenshots.push(name)
       this.emit('artifact', name)
+      return
     } catch (error) {
-      this.warn(`스크린샷 저장 실패(${name}): ${String(error.message).slice(0, 120)}`)
+      this.warn(`일반 스크린샷 실패(${name}) — CDP 직접 캡처로 재시도: ${String(error.message).slice(0, 120)}`)
+    }
+    // 일부 쿠팡 페이지는 웹폰트 로딩이 끝나지 않아 Playwright 캡처가 타임아웃된다.
+    // 같은 화면을 Chromium CDP로 직접 캡처해 자동 복구한다.
+    let session = null
+    try {
+      session = await this.context.newCDPSession(this.page)
+      const { data } = await session.send('Page.captureScreenshot', {
+        format: 'png',
+        fromSurface: true,
+        captureBeyondViewport: false,
+      })
+      if (!data) throw new Error('빈 이미지 응답')
+      writeFileSync(output, Buffer.from(data, 'base64'))
+      this.recordRecovery('screenshot_cdp_fallback', name)
+      this.info(`CDP 직접 캡처로 저장: ${name}`)
+      this.screenshots.push(name)
+      this.emit('artifact', name)
+    } catch (fallbackError) {
+      this.warn(`스크린샷 저장 실패(${name}): ${String(fallbackError.message ?? fallbackError).slice(0, 120)}`)
+    } finally {
+      await session?.detach().catch(() => {})
     }
   }
 
@@ -425,6 +496,14 @@ export class CoupangFlow {
       }
       return await this.buildResult()
     } catch (error) {
+      if (error instanceof FlowError) {
+        error.details = {
+          ...(error.details ?? {}),
+          checkout_state: this.lastCheckoutState,
+          recoveries: this.recoveries.slice(-20),
+          screenshots_saved: [...this.screenshots],
+        }
+      }
       if (!(error instanceof CancelledError) && this.page) {
         try {
           await this.shot('99_error.png')
@@ -1493,29 +1572,73 @@ export class CoupangFlow {
     return await this.adoptCheckoutPage(6, existing, true)
   }
 
+  async inspectCheckoutState() {
+    const text = await this.bodyText().catch(() => '')
+    const payButton = (await this.page.getByText('결제하기').count().catch(() => 0)) > 0
+    return { ...classifyCheckoutState(text, { payButton }), text }
+  }
+
+  async waitForCheckoutState(timeoutMs = this.checkoutWaitMs) {
+    const deadline = Date.now() + timeoutMs
+    let snapshot = { state: 'not_ready', marker: '', hasPayButton: false, hasTotal: false, text: '' }
+    while (Date.now() < deadline) {
+      this.checkCancel()
+      snapshot = await this.inspectCheckoutState()
+      if (snapshot.state !== 'not_ready') return snapshot
+      await sleep(Math.min(500, Math.max(10, deadline - Date.now())))
+    }
+    return snapshot
+  }
+
+  checkoutBlockedError(marker) {
+    return new FlowError(
+      'CHECKOUT_BLOCKED',
+      '쿠팡이 주문을 진행할 수 없는 화면을 표시했습니다. 주문서 진입 성공으로 처리하지 않았습니다.',
+      `감지 문구: "${marker}" — 해당 점포·계정의 주문 제한이거나 쿠팡의 일시적인 차단일 수 있습니다. 다른 정상 점포로 확인하거나 쿠팡 고객센터에 문의하세요.`,
+    )
+  }
+
   async finishCheckout() {
     const url = this.page.url()
-    this.checkoutReached = true
-    this.ok(`주문서 진입 완료: ${url.slice(0, 140)}`)
-
-    // 주문서는 처음 몇 초 동안 일부만 그려질 수 있어 결제 버튼과 금액이 보일 때까지 기다린다.
-    let text = ''
-    let buttonPresent = false
-    for (let attempt = 0; attempt < 15; attempt += 1) {
-      text = await this.bodyText().catch(() => '')
-      buttonPresent = (await this.page.getByText('결제하기').count().catch(() => 0)) > 0
-      if (buttonPresent && /총\s*결제\s*금액|결제\s*금액/.test(text)) break
-      await this.wait(1000)
+    let snapshot = await this.waitForCheckoutState()
+    let reloads = 0
+    while (snapshot.state === 'not_ready' && reloads < this.checkoutReloadLimit) {
+      reloads += 1
+      this.warn(`주문서 준비 상태를 확인하지 못했습니다. 새로고침 후 다시 확인합니다. (${reloads}/${this.checkoutReloadLimit})`)
+      try {
+        await this.page.reload({ waitUntil: 'domcontentloaded', timeout: 45000 })
+      } catch (error) {
+        this.warn(`주문서 새로고침 실패: ${String(error.message ?? error).slice(0, 120)}`)
+      }
+      snapshot = await this.waitForCheckoutState()
+      this.recordRecovery('checkout_reload', `attempt=${reloads};state=${snapshot.state}`)
     }
-    for (const keyword of ['총 결제금액', '결제 금액', '총 결제 금액']) {
-      const index = text.indexOf(keyword)
+    this.lastCheckoutState = {
+      state: snapshot.state,
+      marker: snapshot.marker || '',
+      hasPayButton: snapshot.hasPayButton,
+      hasTotal: snapshot.hasTotal,
+    }
+    if (snapshot.state === 'blocked') throw this.checkoutBlockedError(snapshot.marker)
+    if (snapshot.state !== 'ready') {
+      throw new FlowError(
+        'CHECKOUT_NOT_READY',
+        '주문서가 준비되지 않아 주문서 진입을 완료로 처리하지 않았습니다.',
+        '결제하기 버튼과 총 결제금액을 확인하지 못했습니다. 장바구니·주문서 화면과 캡처(05_checkout.png)를 확인한 뒤 다시 실행하세요.',
+      )
+    }
+    this.checkoutReached = true
+    this.paymentButtonPresent = snapshot.hasPayButton
+    this.ok(`주문서 진입 완료: ${url.slice(0, 140)}`)
+    for (const keyword of ['총 결제금액', '최종 결제 금액', '결제 금액', '총 결제 금액']) {
+      const index = snapshot.text.indexOf(keyword)
       if (index >= 0) {
-        this.orderSummary = text.slice(index, index + 220).replace(/\n/g, ' | ')
+        this.orderSummary = snapshot.text.slice(index, index + 220).replace(/\n/g, ' | ')
         break
       }
     }
-    this.paymentButtonPresent = buttonPresent
     this.info(`결제하기 버튼 존재: ${this.paymentButtonPresent}`)
+    this.ok('주문서 자동 검증 완료 — 결제하기 버튼과 총 결제금액을 확인했습니다.')
     await this.shot('05_checkout.png')
   }
 
@@ -1660,6 +1783,8 @@ export class CoupangFlow {
   async placeOrder() {
     this.step(8, '주문 완료(무통장입금)')
     let text = await this.waitForCheckoutReady(15000)
+    const blockedMarker = checkoutBlockedMarker(text)
+    if (blockedMarker) throw this.checkoutBlockedError(blockedMarker)
     if (!text.includes('결제하기') || /점검\s*중입니다|서비스\s*점검/.test(text)) {
       throw new FlowError('CHECKOUT_NOT_READY', '주문서가 준비되지 않아 주문을 진행하지 않았습니다.', '결제 전에 주문서 화면과 캡처(05_checkout.png)를 확인하세요.')
     }
@@ -1806,6 +1931,8 @@ export class CoupangFlow {
       order: this.orderInfo,
       image_blocked_count: this.imageBlockedCount || 0,
       screenshots: this.screenshots,
+      checkout_state: this.lastCheckoutState,
+      recoveries: this.recoveries,
       steps: this.stepTimes,
       elapsed_sec: Math.round((Date.now() - this.started) / 100) / 10,
       finished_at: new Date().toISOString(),

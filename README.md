@@ -36,15 +36,15 @@ Windows의 **站斧(ZhanFu) 점포 브라우저**를 이용해 쿠팡에서 상�
 3. 패키지 입력란에 아래 주소를 붙여넣고 **Install**을 누릅니다.
 
    ```text
-   github:ydj317/coupang-automation#v1.8.1
+   github:ydj317/coupang-automation#v1.9.0
    ```
 
    특정 버전을 고정하지 않고 `main`의 최신 변경을 따라가려면 `github:ydj317/coupang-automation`을 입력합니다. 재현 가능한 설치를 위해 릴리스 태그를 붙인 주소를 권장합니다.
 4. 설치가 끝나면 왼쪽 사이드바에 **쿠팡 자동화**가 나타납니다. 보이지 않으면 해당 플러그인을 활성화한 뒤 DSH를 새로고침합니다.
 
-에이전트에 맡길 때는 `plugin_manager`의 `install_bundle`에 `target: "github:ydj317/coupang-automation#v1.8.1"`을 전달하면 됩니다.
+에이전트에 맡길 때는 `plugin_manager`의 `install_bundle`에 `target: "github:ydj317/coupang-automation#v1.9.0"`을 전달하면 됩니다.
 
-> 2026-12-23 기준 `github:ydj317/coupang-automation#v1.8.0`을 `pnpm 11.21.0`으로 별도 임시 폴더에 설치해 번들 패치와 내장 Playwright가 포함되는 것을 확인했습니다. `v1.8.1`은 문서만 갱신한 버전입니다.
+> GitHub 주소 설치는 v1.8.0부터 `pnpm`에서 확인했으며, v1.9.0은 주문서 상태 검증·캡처 폴백 회귀 테스트를 포함합니다.
 
 ### 폴더로 설치 (개발·로컬 수정용)
 
@@ -121,6 +121,18 @@ mall_id,mall_name,platform_name,ip_address,mall_account,remark,created_at,update
 5. **자동 진행 시작**을 누릅니다. 진행 단계와 실시간 로그가 표시되고, 끝나면 결과와 캡처가 나타납니다.
 
 **요청정보** 탭에서는 여러 행을 표로 편집하거나 엑셀(.xlsx)·CSV를 가져와 배치로 실행할 수 있습니다. 템플릿과 실제 열 형식 안내는 화면의 **엑셀 업로드**에서 확인하세요. **매일 자동 실행**은 스위치를 켜야 동작하며, 같은 날 같은 작업을 중복 실행하지 않도록 기록합니다.
+
+## 자동 검증과 자동 복구
+
+v1.9.0부터는 주문서 URL이 열렸다는 것만으로 성공 처리하지 않습니다.
+
+- **주문서 실제 상태 검증:** 화면에 `결제하기` 버튼과 숫자가 포함된 `총 결제금액`이 모두 표시되어야 주문서 진입 성공입니다. `주문을 진행할 수 없습니다` 같은 쿠팡의 차단 안내가 보이면 `CHECKOUT_BLOCKED`로 실패 처리합니다.
+- **주문서 자동 복구:** 주문서가 덜 그려졌거나 일시적으로 준비되지 않았으면 페이지를 자동 새로고침해 최대 2회 다시 확인합니다. 그래도 결제 버튼과 금액을 확인하지 못하면 `CHECKOUT_NOT_READY`로 실패 처리하며 성공으로 표시하지 않습니다.
+- **기존 단계별 복구:** 로그인 오류 재시도, 오류·차단 페이지 새로고침, 품목 목록 재탐색과 상품 페이지 새로고침, 장바구니·주문서 진입 재시도, 결제 직후 점검 화면에서 신규 주문을 확인한 제한적 재시도가 유지됩니다.
+- **화면 캡처 자동 복구:** 웹폰트 로딩 때문에 일반 캡처가 타임아웃되면 Chromium CDP로 직접 캡처해 실행을 계속합니다. 자동 복구 내역은 결과의 `recoveries`와 로그에 기록됩니다.
+- **실패 진단:** 실패 시 `error.json`의 `details`에 주문서 상태, 최근 복구 내역, 저장된 캡처 목록을 기록합니다. DSH 세션 알림에는 `error.json` 경로와 진단 요약이 포함됩니다.
+
+이 기능은 **미리 정의된 실행 중 자동 복구**입니다. AI가 플러그인 소스코드를 스스로 고쳐 배포하는 자동 수정은 포함하지 않습니다. 실패 알림을 받은 DSH 에이전트가 원인을 분석해 수정·재실행하는 단계는 사용자의 DSH 권한과 승인 정책을 따릅니다.
 
 ## 실제 주문 기능을 켤 때
 
@@ -201,7 +213,7 @@ npm test
 
 This is a Windows-only DeepSeek Harness plugin for Coupang automation through 站斧 (ZhanFu) store browsers. **Fresh installs stop at checkout and never submit payment.** Real bank-transfer ordering is available only after you explicitly enable **Continue to order (bank transfer)** in settings.
 
-1. Open DSH's **Plugins → Add plugin** and enter `github:ydj317/coupang-automation#v1.8.1` (or `github:ydj317/coupang-automation` to follow `main`). Alternatively, clone this repository and choose its folder.
+1. Open DSH's **Plugins → Add plugin** and enter `github:ydj317/coupang-automation#v1.9.0` (or `github:ydj317/coupang-automation` to follow `main`). Alternatively, clone this repository and choose its folder.
 2. Run 站斧 in WebDriver HTTP mode and ensure the store browser is logged in to Coupang.
 3. Optionally place your own `mall_id,mall_name,...` CSV at `%USERPROFILE%\.dsh\coupang-automation\stores.csv` or point `COUPANG_STORES_CSV` to it. No private store catalog is shipped; you can also enter a numeric store ID directly.
 4. Open **Coupang automation** in the sidebar. Read [README.en.md](README.en.md) for the full English guide.

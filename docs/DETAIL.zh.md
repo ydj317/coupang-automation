@@ -11,7 +11,7 @@
 打开 DSH 的**插件 (Plugins) → Add plugin**，粘贴以下 Git 地址并点击 **Install**，无需克隆仓库：
 
 ```text
-github:ydj317/coupang-automation#v1.8.1
+github:ydj317/coupang-automation#v1.9.0
 ```
 
 要跟随最新的 `main` 分支，可使用 `github:ydj317/coupang-automation`。如需修改源码，请克隆仓库并选择本地文件夹安装。
@@ -76,6 +76,15 @@ mall_id,mall_name,platform_name,ip_address,mall_account,remark,created_at,update
 **请求信息**标签页可以编辑、复制、删除请求，也可以导入 `.xlsx` 或 CSV 进行批量执行。已成功的行会从直接执行和计划执行中排除，失败或未执行的行仍可重试。**每天自动执行**默认关闭。
 
 **结果信息**标签页显示执行记录、失败原因、订单与入账信息、截图，并支持导出 CSV 或删除记录。
+
+## 自动验证与自动恢复
+
+- 只有当结算页实际显示“支付”（`결제하기`）按钮和带金额的应付总额时，才记录为成功。出现 `주문을 진행할 수 없습니다` 等拦截提示时按 `CHECKOUT_BLOCKED` 失败处理，不再误判为成功。
+- 结算页尚未就绪时会自动刷新并最多重新检查 2 次；仍无法确认时按 `CHECKOUT_NOT_READY` 失败处理。
+- 普通 Playwright 截图因等待网页字体而超时时，改用 Chromium CDP 直接截图并继续执行。
+- 失败时在 `error.json` 中记录结算页状态、恢复记录和截图列表，DSH 通知中也会包含该路径与诊断摘要。
+
+这些是插件内置的有限运行时自动恢复规则，并非 AI 自动改写并重新发布源代码；收到失败通知的 DSH 智能体所进行的修复与重跑取决于您的 DSH 权限和审批策略。
 
 ## 开启真实下单前
 

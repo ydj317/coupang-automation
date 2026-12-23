@@ -11,7 +11,7 @@ A DeepSeek Harness (DSH) plugin for Windows that uses a **站斧 (ZhanFu) store 
 Open DSH's **Plugins → Add plugin**, paste this Git address, and press **Install**:
 
 ```text
-github:ydj317/coupang-automation#v1.8.1
+github:ydj317/coupang-automation#v1.9.0
 ```
 
 Use `github:ydj317/coupang-automation` to follow `main`. For local source modifications, clone the repository and choose that folder instead.
@@ -76,6 +76,15 @@ mall_id,mall_name,platform_name,ip_address,mall_account,remark,created_at,update
 The **Requests** tab edits, copies and deletes requests and imports `.xlsx` or CSV files for batch runs. Completed rows are skipped by direct and scheduled runs; failed or unrun rows remain eligible. **Daily automatic run** is off by default.
 
 The **Results** tab shows history, failure hints, order/deposit details and screenshots. It can export CSV or delete history.
+
+## Automatic verification and recovery
+
+- A checkout is successful only when the rendered page shows the Pay (`결제하기`) button and a numeric total. A block notice such as `주문을 진행할 수 없습니다` is reported as `CHECKOUT_BLOCKED`, not success.
+- An incomplete checkout is reloaded and checked automatically up to two times. If it still cannot be verified, the run fails as `CHECKOUT_NOT_READY`.
+- If a regular Playwright screenshot times out waiting for webfonts, the plugin captures the page directly through Chromium CDP and continues.
+- On failure, `error.json` records checkout state, recovery events and saved captures; the DSH notice includes its path and a diagnostic summary.
+
+These are bounded runtime recovery rules. The plugin does not autonomously rewrite and republish its own source code; any AI-driven fix follows your DSH permissions and approval policy.
 
 ## If you enable real ordering
 

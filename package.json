@@ -1,8 +1,8 @@
 {
   "name": "@local/coupang-automation",
-  "version": "1.8.1",
+  "version": "1.9.0",
   "private": true,
-  "description": "Adds a Coupang automation panel to DeepSeek Harness for Windows and 站斧 store browsers. Finds a product by keyword, product number and item number, adds it to the cart and stops at checkout by default. Real bank-transfer ordering is available only after explicit opt-in. Includes a bundled Playwright engine, batch requests, scheduling and run history.",
+  "description": "Adds a Coupang automation panel to DeepSeek Harness for Windows and 站斧 store browsers. Finds a product by keyword, product number and item number, adds it to the cart and stops at checkout by default. Validates that the checkout actually rendered, retries with page reloads and a CDP screenshot fallback, and records recovery diagnostics. Real bank-transfer ordering is available only after explicit opt-in.",
   "type": "module",
   "exports": {
     ".": "./index.js",

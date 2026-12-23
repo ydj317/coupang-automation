@@ -36,15 +36,15 @@ You can install directly from the **Add plugin** dialog without cloning or unpac
 3. Paste this address into the package field and press **Install**:
 
    ```text
-   github:ydj317/coupang-automation#v1.8.1
+   github:ydj317/coupang-automation#v1.9.0
    ```
 
    To follow the latest changes on `main` without pinning a tag, use `github:ydj317/coupang-automation`. A release tag is recommended for a reproducible install.
 4. When installation finishes, **Coupang automation** appears in the left sidebar. If it does not, enable the plugin and refresh DSH.
 
-When an agent installs it, call `plugin_manager` `install_bundle` with `target: "github:ydj317/coupang-automation#v1.8.1"`.
+When an agent installs it, call `plugin_manager` `install_bundle` with `target: "github:ydj317/coupang-automation#v1.9.0"`.
 
-> As of 2026-12-23, `github:ydj317/coupang-automation#v1.8.0` was installed into a separate temporary directory with `pnpm 11.21.0`; the bundle patch and bundled Playwright were present. `v1.8.1` updates documentation only.
+> Installing by GitHub address has been verified with pnpm since v1.8.0. v1.9.0 includes regression tests for checkout-state validation and capture fallback.
 
 ### Install from a local folder (development or local modifications)
 
@@ -119,6 +119,18 @@ The 站斧 store browser must already be logged in. The plugin does not bypass l
 5. Press **Start run**. Steps, a live log, the final result and screenshots appear in the panel.
 
 On the **Requests** tab you can edit multiple rows, import an Excel (`.xlsx`) or CSV file and run them as a batch. The **Excel upload** dialog offers a template. **Run automatically every day** is opt-in and records the date to avoid running the same schedule twice in one day.
+
+## Automatic verification and recovery
+
+Starting with v1.9.0, a checkout URL alone is no longer accepted as success.
+
+- **Real checkout verification:** the rendered page must show both the `결제하기` (Pay) button and a numeric total (`총 결제금액`). A Coupang notice such as `주문을 진행할 수 없습니다` fails the run with `CHECKOUT_BLOCKED`.
+- **Checkout reload recovery:** if the checkout is still loading or temporarily incomplete, the page is reloaded automatically and checked up to two times. If the Pay button and total still cannot be confirmed, the run fails with `CHECKOUT_NOT_READY` instead of reporting success.
+- **Existing step recovery:** login retries, error-page refreshes, seller-option research, cart and checkout retries, and the limited payment-maintenance check remain in place.
+- **Capture recovery:** when Playwright's normal screenshot times out waiting for webfonts, the plugin captures the same page directly through Chromium CDP and continues. Recovery events are recorded under `recoveries` in the result and in the log.
+- **Failure diagnostics:** `error.json` includes a `details` object with checkout state, recent recovery events and saved captures. The DSH failure notice includes the `error.json` path and a compact diagnostic summary.
+
+These are **bounded runtime recovery rules**. The plugin does not autonomously rewrite its own source code or publish a fix. When a DSH agent receives the failure notice, any analysis, code change or rerun follows your DSH permissions and approval policy.
 
 ## If you enable real ordering
 

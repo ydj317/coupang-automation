@@ -420,7 +420,9 @@ async function notifyChatAgent(jobContext, job, options = {}) {
     `오류: ${error.code ? `[${error.code}] ` : ''}${error.message ?? ''}`,
     error.hint ? `힌트: ${error.hint}` : '',
     `로그: ${join(job.dir, 'log.txt')}`,
+    `오류 JSON: ${join(job.dir, 'error.json')}`,
     `스크린샷: ${job.dir}`,
+    ...(error.details ? [`복구·진단 정보: ${JSON.stringify(error.details).slice(0, 1200)}`] : []),
     '원인을 확인하고, 필요하면 복구한 뒤 다시 실행해 주세요. (자동 알림)',
   ].filter(Boolean).join('\n')
   try {
@@ -1250,6 +1252,7 @@ async function runJob(jobContext, job, params) {
         code: error.code,
         message: tr(error.message),
         hint: tr(error.hint),
+        details: error.details ?? null,
       }
       writeFileSync(join(job.dir, 'error.json'), JSON.stringify(payload, null, 2), 'utf8')
       job.push('error', payload.message)
