@@ -1,0 +1,4 @@
+mall_id,mall_name,platform_name,ip_address,mall_account,remark,created_at,updated_at,ip_bound
+9000001,demo-store-1,Coupang,,demo-account-1,example row only,,,Y
+9000002,demo-store-2,Coupang,,demo-account-2,example row only,,,N
+9000003,9003,Coupang,,demo-account-3,example numeric store name,,,N

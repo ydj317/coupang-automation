@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "酷澎自动化",
+    "description": "适用于 Windows 的 DeepSeek Harness 插件：通过站斧店铺浏览器按关键词、商品编号和选项编号找到酷澎商品，加入购物车并进入结算页。全新安装默认在付款前停止；只有用户在设置中明确开启后，才会创建真实的银行转账订单。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "name": "@local/coupang-automation",
+  "version": "1.8.0",
+  "private": true,
+  "description": "Adds a Coupang automation panel to DeepSeek Harness for Windows and 站斧 store browsers. Finds a product by keyword, product number and item number, adds it to the cart and stops at checkout by default. Real bank-transfer ordering is available only after explicit opt-in. Includes a bundled Playwright engine, batch requests, scheduling and run history.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.5.0",
+    "dsh": "^0.3.0-rc.4"
+  },
+  "files": [
+    "index.js",
+    "db.js",
+    "client.js",
+    "cordis.patch.yml",
+    "engine",
+    "vendor",
+    "data/stores.example.csv",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": []
+    }
+  }
+}

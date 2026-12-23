@@ -1,0 +1,3 @@
+- insert:
+    - id: coupang-automation
+      name: '@local/coupang-automation'

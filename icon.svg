@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Coupang automation">
+  <rect width="64" height="64" rx="14" fill="#e8481f"/>
+  <path d="M14 18.5h5.2l4.9 24.2h23.4l5-17.4H21.2" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="27.4" cy="50.2" r="3.4" fill="#ffffff"/>
+  <circle cx="44.6" cy="50.2" r="3.4" fill="#ffffff"/>
+  <path d="M36.2 24.2l4.4 5.2h-3.2l4.2 5.4" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

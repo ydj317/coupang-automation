@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Coupang automation",
+    "description": "Windows DeepSeek Harness plugin that uses a 站斧 store browser to find a Coupang item by keyword, product number and item number, then adds it to the cart and goes to checkout. Fresh installs stop before payment; real bank-transfer orders require explicit opt-in in settings.",
+    "detail": "docs/DETAIL.en.md"
+  }
+}

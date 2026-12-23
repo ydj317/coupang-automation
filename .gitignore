@@ -1,0 +1,31 @@
+# Dependencies and tooling
+node_modules/
+npm-debug.log*
+coverage/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Private store catalog (use data/stores.example.csv as the format)
+/data/stores.csv
+
+# Local plugin data, if a data directory is pointed at the checkout
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/runs/
+/coupang.db*
+/settings.json
+/plan.json
+/requests.json
+/last-batch.json
+
+# OS files
+.DS_Store
+Thumbs.db
