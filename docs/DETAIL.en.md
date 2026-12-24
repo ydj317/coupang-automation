@@ -16,6 +16,12 @@ github:ydj317/coupang-automation#v1.9.0
 
 Use `github:ydj317/coupang-automation` to follow `main`. For local source modifications, clone the repository and choose that folder instead.
 
+If Git is missing (`ERR_PNPM_GIT_RESOLVE_FAILED` / `'git' is not recognized`), install Git for Windows or paste the release tarball URL instead:
+
+```text
+https://github.com/ydj317/coupang-automation/releases/download/v1.9.0/local-coupang-automation-1.9.0.tgz
+```
+
 ## Requirements
 
 - Windows 10 or 11

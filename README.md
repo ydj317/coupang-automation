@@ -46,6 +46,18 @@ Windows의 **站斧(ZhanFu) 점포 브라우저**를 이용해 쿠팡에서 상�
 
 > GitHub 주소 설치는 v1.8.0부터 `pnpm`에서 확인했으며, v1.9.0은 주문서 상태 검증·캡처 폴백 회귀 테스트를 포함합니다.
 
+> **`git`을 찾지 못한다는 오류(`ERR_PNPM_GIT_RESOLVE_FAILED`, `'git' is not recognized`)가 나오면** Git for Windows를 설치하거나, 아래 **Git 없이 tarball로 설치**하는 주소를 대신 입력하세요. `git config`로 SSH 주소를 바꾸는 방법은 이 오류의 해결책이 아닙니다.
+
+### Git 없이 tarball로 설치
+
+Git이 설치되지 않았거나 `git` 명령이 PATH에 없는 PC에서는 **Add plugin** 입력란에 아래 주소를 붙여넣으세요. GitHub Releases에서 npm 패키지 파일을 HTTPS로 직접 받으므로 `git` 실행 파일이 필요하지 않습니다.
+
+```text
+https://github.com/ydj317/coupang-automation/releases/download/v1.9.0/local-coupang-automation-1.9.0.tgz
+```
+
+`git`을 PATH에서 제거한 환경에서 `pnpm 11.21.0`으로 이 주소의 설치와 1.9.0 코드 포함을 확인했습니다. Git 주소가 아닌 일반 HTTPS 주소이므로 DSH의 **Registry** 선택은 기본값 그대로 두고 설치하면 됩니다.
+
 ### 폴더로 설치 (개발·로컬 수정용)
 
 ```powershell

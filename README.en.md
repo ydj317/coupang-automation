@@ -46,6 +46,18 @@ When an agent installs it, call `plugin_manager` `install_bundle` with `target: 
 
 > Installing by GitHub address has been verified with pnpm since v1.8.0. v1.9.0 includes regression tests for checkout-state validation and capture fallback.
 
+> **If installation fails with `ERR_PNPM_GIT_RESOLVE_FAILED` and `'git' is not recognized`**, install Git for Windows or use the Git-free tarball address below. Changing `git config` to an SSH URL does not solve the missing `git` executable.
+
+### Install from the release tarball without Git
+
+On a PC without Git or with `git` missing from PATH, paste this address into **Add plugin** instead. It downloads the npm package from GitHub Releases over HTTPS and does not need a `git` executable.
+
+```text
+https://github.com/ydj317/coupang-automation/releases/download/v1.9.0/local-coupang-automation-1.9.0.tgz
+```
+
+This URL was installed with `pnpm 11.21.0` while `git` was removed from PATH, and the installed copy contained the v1.9.0 checkout-validation code. Keep the default **Registry** selection and press **Install**.
+
 ### Install from a local folder (development or local modifications)
 
 ```powershell

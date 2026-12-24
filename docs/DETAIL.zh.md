@@ -16,6 +16,12 @@ github:ydj317/coupang-automation#v1.9.0
 
 要跟随最新的 `main` 分支，可使用 `github:ydj317/coupang-automation`。如需修改源码，请克隆仓库并选择本地文件夹安装。
 
+如果电脑没有 Git 并出现 `ERR_PNPM_GIT_RESOLVE_FAILED` / `'git' is not recognized`，请安装 Git for Windows，或改用以下 Release tarball 地址：
+
+```text
+https://github.com/ydj317/coupang-automation/releases/download/v1.9.0/local-coupang-automation-1.9.0.tgz
+```
+
 ## 环境要求
 
 - Windows 10 或 11

@@ -16,6 +16,12 @@ github:ydj317/coupang-automation#v1.9.0
 
 최신 `main`을 따라가려면 `github:ydj317/coupang-automation`을 사용합니다. 소스를 수정하려면 저장소를 클론해 그 폴더를 설치 대상으로 지정하세요.
 
+PC에 Git이 없어 `ERR_PNPM_GIT_RESOLVE_FAILED` / `'git' is not recognized` 오류가 나면 Git for Windows를 설치하거나, 다음 릴리스 tarball 주소를 대신 입력하세요.
+
+```text
+https://github.com/ydj317/coupang-automation/releases/download/v1.9.0/local-coupang-automation-1.9.0.tgz
+```
+
 ## 요구 사항
 
 - Windows 10/11
