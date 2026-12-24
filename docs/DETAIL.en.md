@@ -11,7 +11,7 @@ A DeepSeek Harness (DSH) plugin for Windows that uses a **站斧 (ZhanFu) store 
 Open DSH's **Plugins → Add plugin**, paste this Git address, and press **Install**:
 
 ```text
-github:ydj317/coupang-automation#v1.10.0
+github:ydj317/coupang-automation#v1.10.1
 ```
 
 Use `github:ydj317/coupang-automation` to follow `main`. For local source modifications, clone the repository and choose that folder instead.
@@ -19,7 +19,7 @@ Use `github:ydj317/coupang-automation` to follow `main`. For local source modifi
 If Git is missing (`ERR_PNPM_GIT_RESOLVE_FAILED` / `'git' is not recognized`), install Git for Windows or paste the release tarball URL instead:
 
 ```text
-https://github.com/ydj317/coupang-automation/releases/download/v1.10.0/local-coupang-automation-1.10.0.tgz
+https://github.com/ydj317/coupang-automation/releases/download/v1.10.1/local-coupang-automation-1.10.1.tgz
 ```
 
 ## Requirements
@@ -95,9 +95,10 @@ These are bounded runtime recovery rules. The plugin does not autonomously rewri
 ## Store synchronization and updates
 
 - **Store catalog:** v1.10.0 reads ZhanFu's local `%LOCALAPPDATA%\zhanfu\mall_list.json` cache and fills name search automatically. It syncs at startup, during connection checks and on searches; **Settings → Refresh stores** forces a reload. An optional CSV is merged with manual values taking priority. Store data remains local.
+- **Tolerant name search:** v1.10.1 treats `1000-1`, `1000 - 1`, `10001` and full-width `１０００－１` as the same store name. Exact matches rank first.
 - **Automatic updates:** about 15 seconds after startup and every six hours, the plugin checks the latest stable official GitHub release. While idle, official Git/tarball installs update automatically from the official release tarball. **Settings → Plugin updates** lets you turn automatic updates off or on.
 - **Manual updates:** **Check for updates** and **Update now** live on the same card. Update checks contact the GitHub API only; no store or run data is sent.
-- v1.9.0 and earlier have no updater, so updating to v1.10.0 once manually is required.
+- v1.9.0 and earlier have no updater, so updating once manually to v1.10.1 or newer is required.
 
 ## If you enable real ordering
 

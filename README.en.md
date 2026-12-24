@@ -36,15 +36,15 @@ You can install directly from the **Add plugin** dialog without cloning or unpac
 3. Paste this address into the package field and press **Install**:
 
    ```text
-   github:ydj317/coupang-automation#v1.10.0
+   github:ydj317/coupang-automation#v1.10.1
    ```
 
    To follow the latest changes on `main` without pinning a tag, use `github:ydj317/coupang-automation`. A release tag is recommended for a reproducible install.
 4. When installation finishes, **Coupang automation** appears in the left sidebar. If it does not, enable the plugin and refresh DSH.
 
-When an agent installs it, call `plugin_manager` `install_bundle` with `target: "github:ydj317/coupang-automation#v1.10.0"`.
+When an agent installs it, call `plugin_manager` `install_bundle` with `target: "github:ydj317/coupang-automation#v1.10.1"`.
 
-> Installing by GitHub address has been verified with pnpm since v1.8.0. v1.10.0 adds automatic store synchronization and automatic/manual updates.
+> Installing by GitHub address has been verified with pnpm since v1.8.0. v1.10.0 adds automatic store synchronization and automatic/manual updates; v1.10.1 makes store-name search tolerant of hyphens, spacing, underscores and full-width characters.
 
 > **If installation fails with `ERR_PNPM_GIT_RESOLVE_FAILED` and `'git' is not recognized`**, install Git for Windows or use the Git-free tarball address below. Changing `git config` to an SSH URL does not solve the missing `git` executable.
 
@@ -53,7 +53,7 @@ When an agent installs it, call `plugin_manager` `install_bundle` with `target: 
 On a PC without Git or with `git` missing from PATH, paste this address into **Add plugin** instead. It downloads the npm package from GitHub Releases over HTTPS and does not need a `git` executable.
 
 ```text
-https://github.com/ydj317/coupang-automation/releases/download/v1.10.0/local-coupang-automation-1.10.0.tgz
+https://github.com/ydj317/coupang-automation/releases/download/v1.10.1/local-coupang-automation-1.10.1.tgz
 ```
 
 The HTTPS tarball can be installed with pnpm even when `git` is removed from PATH. Keep the default **Registry** selection and press **Install**.
@@ -148,6 +148,7 @@ These are **bounded runtime recovery rules**. The plugin does not autonomously r
 
 Starting with v1.10.0, the plugin reads the store cache that ZhanFu writes on the PC (`%LOCALAPPDATA%\zhanfu\mall_list.json`) and fills store-name search automatically; no CSV is required.
 
+- Starting with v1.10.1, ASCII/full-width hyphens, spaces, underscores and case differences are ignored for store matching. `1000-1`, `1000 - 1`, `１０００－１` and `10001` all find `1000-1`. Batch request store-name resolution uses the same normalization.
 - Sync runs at plugin startup, on ZhanFu connection-status checks and on store searches.
 - **Settings → Environment → Refresh stores** forces an immediate reload.
 - An optional manual CSV is merged with the automatic catalog; manual values win for the same store ID.
@@ -166,7 +167,7 @@ Starting with v1.10.0, the plugin reads the store cache that ZhanFu writes on th
 - Local development installs (`link:`) are never overwritten automatically.
 - Update checks contact the GitHub Releases API. Store lists, run history and account data are not sent in those requests.
 
-> **Users on v1.9.0 or earlier must update to v1.10.0 once manually**, because v1.9.0 has no updater. From v1.10.0 onward, automatic updates and the manual buttons are available.
+> **Users on v1.9.0 or earlier must update once manually to v1.10.1 or newer**, because v1.9.0 has no updater. From v1.10.0 onward, automatic updates and the manual buttons are available.
 
 ## If you enable real ordering
 

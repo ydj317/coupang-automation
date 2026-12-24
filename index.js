@@ -384,18 +384,18 @@ function normalizeRequests(input) {
  * 취급하면 站斧에 없는 ID로 브라우저를 열려다 CDP 포트를 못 받는다.
  * 그래서 이름 일치 → ID 일치 → 이름 부분 일치 순서로 찾는다.
  */
-function resolveStore(jobContext, value) {
+export function resolveStore(jobContext, value) {
   const text = String(value ?? '').trim()
   if (!text) return null
-  const lower = text.toLowerCase()
+  const normalized = normalizeStoreSearch(text)
   const stores = jobContext.stores
-  const byName = stores.find((store) => store.name.trim().toLowerCase() === lower)
+  const byName = stores.find((store) => normalizeStoreSearch(store.name) === normalized)
   if (byName) return byName
   const byId = stores.find((store) => store.id === text)
   if (byId) return byId
   const byPartialName = /^\d+$/.test(text)
     ? null
-    : stores.find((store) => store.name.trim().toLowerCase().includes(lower))
+    : stores.find((store) => normalizeStoreSearch(store.name).includes(normalized))
   if (byPartialName) return byPartialName
   // 목록에 없는 값이라도 站斧 점포 ID 형식(6자리 이상 숫자)이면 그대로 시도한다.
   if (/^\d{6,20}$/.test(text)) return { id: text, name: text, platform: '', account: '', ip: '', ipBound: false }
@@ -931,13 +931,22 @@ function resultsCsv(jobContext) {  const pad = (value) => String(value).padStart
 }
 
 
-function searchStores(stores, query, limit) {  const q = String(query ?? '').trim().toLowerCase()
+/** 점포명 검색용 정규화: 전각/반각, 대소문자, 공백과 하이픈·밑줄 차이를 무시한다. */
+export function normalizeStoreSearch(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\s\-_.·\u2010-\u2015\u2212]+/gu, '')
+}
+
+export function searchStores(stores, query, limit) {
+  const q = normalizeStoreSearch(query)
   if (!q) return stores.slice(0, limit)
   const scored = []
   for (const store of stores) {
-    const name = store.name.toLowerCase()
-    const id = store.id.toLowerCase()
-    const account = store.account.toLowerCase()
+    const name = normalizeStoreSearch(store.name)
+    const id = normalizeStoreSearch(store.id)
+    const account = normalizeStoreSearch(store.account)
     let score = -1
     if (name === q || id === q) score = 100
     else if (name.startsWith(q)) score = 80

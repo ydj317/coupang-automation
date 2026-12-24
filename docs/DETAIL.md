@@ -11,7 +11,7 @@ Windows의 **站斧(ZhanFu) 점포 브라우저**로 쿠팡 상품을 검색하�
 DSH의 **플러그인(Plugins) → Add plugin** 입력란에 다음 Git 주소를 붙여넣고 **Install**을 누르면 복제 없이 설치할 수 있습니다.
 
 ```text
-github:ydj317/coupang-automation#v1.10.0
+github:ydj317/coupang-automation#v1.10.1
 ```
 
 최신 `main`을 따라가려면 `github:ydj317/coupang-automation`을 사용합니다. 소스를 수정하려면 저장소를 클론해 그 폴더를 설치 대상으로 지정하세요.
@@ -19,7 +19,7 @@ github:ydj317/coupang-automation#v1.10.0
 PC에 Git이 없어 `ERR_PNPM_GIT_RESOLVE_FAILED` / `'git' is not recognized` 오류가 나면 Git for Windows를 설치하거나, 다음 릴리스 tarball 주소를 대신 입력하세요.
 
 ```text
-https://github.com/ydj317/coupang-automation/releases/download/v1.10.0/local-coupang-automation-1.10.0.tgz
+https://github.com/ydj317/coupang-automation/releases/download/v1.10.1/local-coupang-automation-1.10.1.tgz
 ```
 
 ## 요구 사항
@@ -98,9 +98,10 @@ mall_id,mall_name,platform_name,ip_address,mall_account,remark,created_at,update
 ## 점포 목록 자동 동기화와 업데이트
 
 - **점포 목록:** v1.10.0은 站斧가 PC에 저장한 `%LOCALAPPDATA%\zhanfu\mall_list.json`의 전체 점포를 자동으로 읽습니다. 플러그인 시작·연결 확인·점포 검색 시 갱신하며, 공통설정의 **站斧 점포 목록 새로고침**으로 즉시 다시 읽을 수 있습니다. 수동 CSV가 있으면 병합하고 같은 ID는 CSV 값이 우선합니다. 점포 정보는 로컬에서만 사용합니다.
+- **유연한 이름 검색:** v1.10.1부터 `1000-1`, `1000 - 1`, `10001`, 전각 `１０００－１`처럼 하이픈·공백·자릿수 표기가 달라도 같은 점포명으로 찾습니다. 정확히 일치하는 이름을 우선 표시합니다.
 - **자동 업데이트:** v1.10.0부터 시작 약 15초 뒤와 6시간마다 공식 GitHub 최신 정식 릴리스를 확인합니다. 실행 중이 아닐 때 공식 Git/tarball 설치본만 새 릴리스 tarball로 자동 업데이트합니다. 공통설정의 **플러그인 업데이트**에서 자동 업데이트를 끄거나 켤 수 있습니다.
 - **수동 업데이트:** 같은 카드의 **업데이트 확인**과 **지금 업데이트** 버튼으로 확인·설치합니다. 업데이트 확인은 GitHub API에 접속하며 점포·실행 데이터는 보내지 않습니다.
-- v1.9.0 이하에는 업데이트 기능이 없으므로 v1.10.0으로 **한 번은 수동 갱신**해야 합니다.
+- v1.9.0 이하에는 업데이트 기능이 없으므로 v1.10.1 이상으로 **한 번은 수동 갱신**해야 합니다.
 
 ## 실제 주문을 켤 때
 
