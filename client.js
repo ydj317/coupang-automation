@@ -265,6 +265,27 @@ window.__ModuleLoader__.load({
       runsFolder: '실행 기록 폴더',
       checking: '확인 중',
       down: '사용 불가',
+      storeSyncTitle: '站斧 점포 목록',
+      storeSyncButton: '점포 목록 새로고침',
+      storeSyncing: '점포 목록 불러오는 중…',
+      storeSyncOk: '站斧에서 점포 {count}개를 불러왔습니다.',
+      storeSyncPending: '站斧 점포 목록을 아직 불러오지 못했습니다. 站斧 로그인 후 다시 시도하세요.',
+      storeSyncError: '점포 목록 동기화 실패: {reason}',
+      updateTitle: '플러그인 업데이트',
+      updateInstalled: '설치 버전',
+      updateLatest: '최신 버전',
+      updateAuto: '자동 업데이트',
+      updateAutoHint: '새 버전이 공개되면 실행 중이 아닐 때 공식 GitHub 릴리스로 자동 업데이트합니다.',
+      updateCheck: '업데이트 확인',
+      updateChecking: '확인 중…',
+      updateApply: '지금 업데이트',
+      updateApplying: '업데이트 설치 중…',
+      updateUpToDate: '최신 버전입니다.',
+      updateAvailable: '새 버전 {version} 사용 가능',
+      updateIdle: '업데이트를 확인하지 않았습니다.',
+      updateError: '업데이트 오류: {reason}',
+      updateApplied: 'v{version} 설치를 완료했습니다. 플러그인이 다시 로드됩니다.',
+      updateReloading: '업데이트 설치를 요청했습니다. 화면이 다시 로드되면 버전을 확인하세요.',
 
       'col.store': '점포',
       'col.keyword': '키워드',
@@ -522,6 +543,27 @@ window.__ModuleLoader__.load({
       runsFolder: 'Run records folder',
       checking: 'Checking',
       down: 'Unavailable',
+      storeSyncTitle: 'ZhanFu store catalog',
+      storeSyncButton: 'Refresh stores',
+      storeSyncing: 'Loading stores…',
+      storeSyncOk: 'Loaded {count} stores from ZhanFu.',
+      storeSyncPending: 'The ZhanFu store list has not been loaded yet. Sign in to ZhanFu and try again.',
+      storeSyncError: 'Store sync failed: {reason}',
+      updateTitle: 'Plugin updates',
+      updateInstalled: 'Installed version',
+      updateLatest: 'Latest version',
+      updateAuto: 'Automatic updates',
+      updateAutoHint: 'When a new release is published, updates automatically from the official GitHub release while no automation is running.',
+      updateCheck: 'Check for updates',
+      updateChecking: 'Checking…',
+      updateApply: 'Update now',
+      updateApplying: 'Installing update…',
+      updateUpToDate: 'You are on the latest version.',
+      updateAvailable: 'Version {version} is available',
+      updateIdle: 'Updates have not been checked yet.',
+      updateError: 'Update error: {reason}',
+      updateApplied: 'Version {version} was installed. The plugin will reload.',
+      updateReloading: 'The update was requested. Check the version after the page reloads.',
 
       'col.store': 'Store',
       'col.keyword': 'Keyword',
@@ -779,6 +821,27 @@ window.__ModuleLoader__.load({
       runsFolder: '执行记录目录',
       checking: '检查中',
       down: '不可用',
+      storeSyncTitle: '站斧店铺列表',
+      storeSyncButton: '刷新店铺列表',
+      storeSyncing: '正在加载店铺列表…',
+      storeSyncOk: '已从站斧加载 {count} 个店铺。',
+      storeSyncPending: '尚未读取到站斧店铺列表。请登录站斧后重试。',
+      storeSyncError: '店铺列表同步失败：{reason}',
+      updateTitle: '插件更新',
+      updateInstalled: '已安装版本',
+      updateLatest: '最新版本',
+      updateAuto: '自动更新',
+      updateAutoHint: '发布新版本后，在没有自动化任务运行时从官方 GitHub 发布页自动更新。',
+      updateCheck: '检查更新',
+      updateChecking: '检查中…',
+      updateApply: '立即更新',
+      updateApplying: '正在安装更新…',
+      updateUpToDate: '已是最新版本。',
+      updateAvailable: '有新版本 {version} 可用',
+      updateIdle: '尚未检查更新。',
+      updateError: '更新错误：{reason}',
+      updateApplied: '版本 {version} 安装完成，插件将会重新加载。',
+      updateReloading: '已请求安装更新。页面重新加载后请检查版本。',
 
       'col.store': '购买店铺',
       'col.keyword': '关键词',
@@ -1407,6 +1470,11 @@ window.__ModuleLoader__.load({
       // connection / environment
       const [health, setHealth] = useState(null)
       const [healthError, setHealthError] = useState('')
+      const [storeSyncing, setStoreSyncing] = useState(false)
+      const [storeSyncError, setStoreSyncError] = useState('')
+      const [updateInfo, setUpdateInfo] = useState(null)
+      const [updateBusy, setUpdateBusy] = useState('')
+      const [updateError, setUpdateError] = useState('')
       const [zhanfu, setZhanfu] = useState(null)
       const [confirmZhanfu, setConfirmZhanfu] = useState(false)
       const [zhanfuError, setZhanfuError] = useState('')
@@ -1511,12 +1579,23 @@ window.__ModuleLoader__.load({
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
           const data = await response.json()
           setHealth(data)
+          if (data.update) setUpdateInfo(data.update)
           setHealthError('')
           return true
         } catch (error) {
           setHealthError(String(error && error.message ? error.message : error))
           return false
         }
+      }, [])
+
+      const fetchUpdate = useCallback(async () => {
+        try {
+          const response = await fetch(`${BASE}/api/update`, { headers: { accept: 'application/json' } })
+          if (!response.ok) return null
+          const data = await response.json()
+          if (data.update) setUpdateInfo(data.update)
+          return data.update
+        } catch { return null }
       }, [])
 
       const loadConfig = useCallback(async () => {
@@ -1667,6 +1746,61 @@ window.__ModuleLoader__.load({
           setZhanfuError(String(error && error.message ? error.message : error))
         }
         void fetchZhanfu()
+      }
+
+      const refreshStoreCatalog = async () => {
+        if (storeSyncing) return
+        setStoreSyncing(true)
+        setStoreSyncError('')
+        try {
+          const response = await fetch(`${BASE}/api/stores/refresh`, { method: 'POST', headers: { accept: 'application/json' } })
+          const data = await response.json().catch(() => ({}))
+          if (!response.ok || !data.sync?.ok) throw new Error(data.sync?.error || data.error || `HTTP ${response.status}`)
+          setHealth((previous) => (previous ? { ...previous, stores: data.total, storeSync: data.sync } : previous))
+          showNotice(t('storeSyncOk', { count: data.total }))
+        } catch (error) {
+          setStoreSyncError(String(error && error.message ? error.message : error))
+        } finally {
+          setStoreSyncing(false)
+        }
+      }
+
+      const checkForUpdates = async () => {
+        if (updateBusy) return
+        setUpdateBusy('check')
+        setUpdateError('')
+        try {
+          const response = await fetch(`${BASE}/api/update/check`, { method: 'POST', headers: { accept: 'application/json' } })
+          const data = await response.json().catch(() => ({}))
+          if (!response.ok) throw new Error([data.error, data.hint].filter(Boolean).join(' — ') || `HTTP ${response.status}`)
+          setUpdateInfo(data.update)
+          if (data.update?.lastError) setUpdateError(data.update.lastError)
+          else if (data.update?.available) showNotice(t('updateAvailable', { version: data.update.latestVersion }))
+          else showNotice(t('updateUpToDate'))
+        } catch (error) {
+          setUpdateError(String(error && error.message ? error.message : error))
+        } finally {
+          setUpdateBusy('')
+        }
+      }
+
+      const applyUpdateNow = async () => {
+        if (updateBusy) return
+        setUpdateBusy('apply')
+        setUpdateError('')
+        try {
+          const response = await fetch(`${BASE}/api/update/apply`, { method: 'POST', headers: { accept: 'application/json' } })
+          const data = await response.json().catch(() => ({}))
+          if (!response.ok) throw new Error([data.error, data.hint].filter(Boolean).join(' — ') || `HTTP ${response.status}`)
+          setUpdateInfo(data.update)
+          if (data.update?.lastError) setUpdateError(data.update.lastError)
+          else showNotice(t('updateReloading'))
+          void fetchHealth()
+        } catch (error) {
+          setUpdateError(String(error && error.message ? error.message : error))
+        } finally {
+          setUpdateBusy('')
+        }
       }
 
       const persistRequests = async (rows) => {
@@ -2888,6 +3022,55 @@ window.__ModuleLoader__.load({
           return h('section', { className: 'cpa-card' }, h('div', { className: 'cpa-empty-state' }, h(Spinner)))
         }
         const engine = health && health.engine
+        const syncInfo = health && health.storeSync
+        const storeSyncText = storeSyncing
+          ? t('storeSyncing')
+          : storeSyncError
+            ? t('storeSyncError', { reason: storeSyncError })
+            : !syncInfo
+              ? t('checking')
+              : syncInfo.ok
+                ? t('storeSyncOk', { count: syncInfo.autoCount })
+                : syncInfo.pending
+                  ? t('storeSyncPending')
+                  : t('storeSyncError', { reason: syncInfo.error || '' })
+        const updateBusyNow = updateInfo?.applying ? 'apply' : updateInfo?.checking ? 'check' : updateBusy
+        const updateStatusText = updateBusyNow === 'apply'
+          ? t('updateApplying')
+          : updateBusyNow === 'check'
+            ? t('updateChecking')
+            : updateError || updateInfo?.lastError
+              ? t('updateError', { reason: updateError || updateInfo.lastError })
+              : updateInfo?.available
+                ? t('updateAvailable', { version: updateInfo.latestVersion })
+                : updateInfo?.lastAppliedVersion
+                  ? t('updateApplied', { version: updateInfo.lastAppliedVersion })
+                  : updateInfo?.lastCheckedAt
+                    ? t('updateUpToDate')
+                    : t('updateIdle')
+        const renderUpdateCard = () => h('section', { className: 'cpa-card' },
+          h('div', { className: 'cpa-card-head' }, h('h2', null, t('updateTitle'))),
+          h('dl', { className: 'cpa-kv', style: { margin: 0 } },
+            h('dt', null, t('updateInstalled')),
+            h('dd', null, `v${updateInfo?.installedVersion || updateInfo?.installed || '…'}`),
+            updateInfo?.latestVersion
+              ? [h('dt', { key: 'latest-label' }, t('updateLatest')), h('dd', { key: 'latest-value' }, `v${updateInfo.latestVersion}`)]
+              : null),
+          h('div', { className: 'cpa-set-row', style: { marginTop: '10px' } },
+            h('div', { className: 'cpa-set-text' }, h('b', null, t('updateAuto')), h('span', null, t('updateAutoHint'))),
+            h(Switch, { checked: settings.auto_update !== false, label: t('updateAuto'), onChange: (checked) => updateSettings({ auto_update: checked }) })),
+          h('div', { className: 'cpa-hint', style: { padding: '8px 0 0' }, role: 'status' }, updateStatusText),
+          h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' } },
+            h('button', {
+              type: 'button', className: 'cpa-btn sm secondary', disabled: Boolean(updateBusyNow),
+              onClick: () => { void checkForUpdates() },
+            }, updateBusyNow === 'check' ? h(Spinner) : null, updateBusyNow === 'check' ? t('updateChecking') : t('updateCheck')),
+            updateInfo?.available
+              ? h('button', {
+                type: 'button', className: 'cpa-btn sm primary', disabled: Boolean(updateBusyNow),
+                onClick: () => { void applyUpdateNow() },
+              }, updateBusyNow === 'apply' ? h(Spinner) : null, updateBusyNow === 'apply' ? t('updateApplying') : t('updateApply'))
+              : null))
         return h('div', { className: 'cpa-col' },
           settingsError ? h('div', { className: 'cpa-error', role: 'alert' }, h(Icon, { name: 'alertCircle', size: 16 }), settingsError) : null,
           h('div', { className: 'cpa-settings' },
@@ -2963,7 +3146,14 @@ window.__ModuleLoader__.load({
                   h('dd', null, engine ? (engine.ok ? `playwright-core ${engine.version}` : `${t('down')} ${engine.hint || ''}`) : t('checking')),
                   h('dt', null, t('healthStores')),
                   h('dd', null, health ? t('storesCount', { count: health.stores }) : t('checking')),
-                  health && health.runsRoot ? [h('dt', { key: 'rt' }, t('runsFolder')), h('dd', { key: 'rd', className: 'mono', style: { fontSize: '12px' } }, health.runsRoot)] : null)))),
+                  health && health.runsRoot ? [h('dt', { key: 'rt' }, t('runsFolder')), h('dd', { key: 'rd', className: 'mono', style: { fontSize: '12px' } }, health.runsRoot)] : null),
+                h('div', { className: 'cpa-set-row', style: { marginTop: '10px' } },
+                  h('div', { className: 'cpa-set-text' }, h('b', null, t('storeSyncTitle')), h('span', null, storeSyncText)),
+                  h('button', {
+                    type: 'button', className: 'cpa-btn sm secondary', disabled: storeSyncing,
+                    onClick: () => { void refreshStoreCatalog() },
+                  }, storeSyncing ? h(Spinner) : null, storeSyncing ? t('storeSyncing') : t('storeSyncButton')))),
+              renderUpdateCard())),
           h('div', { className: 'cpa-savebar' },
             settingsDirty
               ? h('span', { className: 'cpa-dirty' }, h('span', { className: 'cpa-dot warn' }), t('unsaved'))

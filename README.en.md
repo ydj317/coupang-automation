@@ -36,15 +36,15 @@ You can install directly from the **Add plugin** dialog without cloning or unpac
 3. Paste this address into the package field and press **Install**:
 
    ```text
-   github:ydj317/coupang-automation#v1.9.0
+   github:ydj317/coupang-automation#v1.10.0
    ```
 
    To follow the latest changes on `main` without pinning a tag, use `github:ydj317/coupang-automation`. A release tag is recommended for a reproducible install.
 4. When installation finishes, **Coupang automation** appears in the left sidebar. If it does not, enable the plugin and refresh DSH.
 
-When an agent installs it, call `plugin_manager` `install_bundle` with `target: "github:ydj317/coupang-automation#v1.9.0"`.
+When an agent installs it, call `plugin_manager` `install_bundle` with `target: "github:ydj317/coupang-automation#v1.10.0"`.
 
-> Installing by GitHub address has been verified with pnpm since v1.8.0. v1.9.0 includes regression tests for checkout-state validation and capture fallback.
+> Installing by GitHub address has been verified with pnpm since v1.8.0. v1.10.0 adds automatic store synchronization and automatic/manual updates.
 
 > **If installation fails with `ERR_PNPM_GIT_RESOLVE_FAILED` and `'git' is not recognized`**, install Git for Windows or use the Git-free tarball address below. Changing `git config` to an SSH URL does not solve the missing `git` executable.
 
@@ -53,10 +53,10 @@ When an agent installs it, call `plugin_manager` `install_bundle` with `target: 
 On a PC without Git or with `git` missing from PATH, paste this address into **Add plugin** instead. It downloads the npm package from GitHub Releases over HTTPS and does not need a `git` executable.
 
 ```text
-https://github.com/ydj317/coupang-automation/releases/download/v1.9.0/local-coupang-automation-1.9.0.tgz
+https://github.com/ydj317/coupang-automation/releases/download/v1.10.0/local-coupang-automation-1.10.0.tgz
 ```
 
-This URL was installed with `pnpm 11.21.0` while `git` was removed from PATH, and the installed copy contained the v1.9.0 checkout-validation code. Keep the default **Registry** selection and press **Install**.
+The HTTPS tarball can be installed with pnpm even when `git` is removed from PATH. Keep the default **Registry** selection and press **Install**.
 
 ### Install from a local folder (development or local modifications)
 
@@ -143,6 +143,30 @@ Starting with v1.9.0, a checkout URL alone is no longer accepted as success.
 - **Failure diagnostics:** `error.json` includes a `details` object with checkout state, recent recovery events and saved captures. The DSH failure notice includes the `error.json` path and a compact diagnostic summary.
 
 These are **bounded runtime recovery rules**. The plugin does not autonomously rewrite its own source code or publish a fix. When a DSH agent receives the failure notice, any analysis, code change or rerun follows your DSH permissions and approval policy.
+
+## Automatic ZhanFu store synchronization
+
+Starting with v1.10.0, the plugin reads the store cache that ZhanFu writes on the PC (`%LOCALAPPDATA%\zhanfu\mall_list.json`) and fills store-name search automatically; no CSV is required.
+
+- Sync runs at plugin startup, on ZhanFu connection-status checks and on store searches.
+- **Settings → Environment → Refresh stores** forces an immediate reload.
+- An optional manual CSV is merged with the automatic catalog; manual values win for the same store ID.
+- The catalog stays local in plugin memory and is never sent to GitHub or another server.
+- If ZhanFu has not logged in or has not written its cache, the count can be zero. Enter a numeric store ID directly or sign in to ZhanFu and press **Refresh stores**.
+- Set `ZHANFU_MALL_LIST_FILE` to override the cache path.
+
+## Plugin updates
+
+**Starting with v1.10.0**, the plugin checks the latest stable GitHub release and can update itself. Automatic updates are on by default for new installs.
+
+- Checks run about 15 seconds after startup and every 6 hours thereafter.
+- Updates apply only while no automation run or ZhanFu restart is active, and only for official Git or release-tarball installations.
+- Only the official release asset `local-coupang-automation-<version>.tgz` is accepted. Drafts and prereleases are ignored.
+- In **Settings → Plugin updates**, toggle **Automatic updates**, or press **Check for updates** / **Update now**.
+- Local development installs (`link:`) are never overwritten automatically.
+- Update checks contact the GitHub Releases API. Store lists, run history and account data are not sent in those requests.
+
+> **Users on v1.9.0 or earlier must update to v1.10.0 once manually**, because v1.9.0 has no updater. From v1.10.0 onward, automatic updates and the manual buttons are available.
 
 ## If you enable real ordering
 

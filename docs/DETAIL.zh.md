@@ -11,7 +11,7 @@
 打开 DSH 的**插件 (Plugins) → Add plugin**，粘贴以下 Git 地址并点击 **Install**，无需克隆仓库：
 
 ```text
-github:ydj317/coupang-automation#v1.9.0
+github:ydj317/coupang-automation#v1.10.0
 ```
 
 要跟随最新的 `main` 分支，可使用 `github:ydj317/coupang-automation`。如需修改源码，请克隆仓库并选择本地文件夹安装。
@@ -19,7 +19,7 @@ github:ydj317/coupang-automation#v1.9.0
 如果电脑没有 Git 并出现 `ERR_PNPM_GIT_RESOLVE_FAILED` / `'git' is not recognized`，请安装 Git for Windows，或改用以下 Release tarball 地址：
 
 ```text
-https://github.com/ydj317/coupang-automation/releases/download/v1.9.0/local-coupang-automation-1.9.0.tgz
+https://github.com/ydj317/coupang-automation/releases/download/v1.10.0/local-coupang-automation-1.10.0.tgz
 ```
 
 ## 环境要求
@@ -91,6 +91,13 @@ mall_id,mall_name,platform_name,ip_address,mall_account,remark,created_at,update
 - 失败时在 `error.json` 中记录结算页状态、恢复记录和截图列表，DSH 通知中也会包含该路径与诊断摘要。
 
 这些是插件内置的有限运行时自动恢复规则，并非 AI 自动改写并重新发布源代码；收到失败通知的 DSH 智能体所进行的修复与重跑取决于您的 DSH 权限和审批策略。
+
+## 店铺同步与插件更新
+
+- **店铺列表：**v1.10.0 会读取站斧保存在本机的 `%LOCALAPPDATA%\zhanfu\mall_list.json` 店铺缓存，自动填充店铺名称搜索。插件启动、检查连接和搜索店铺时会同步，也可在**通用设置 → 刷新店铺列表**中手动刷新。手动 CSV 会与之合并，同一店铺以 CSV 为准。店铺信息仅在本地使用。
+- **自动更新：**启动约 15 秒后以及之后每 6 小时检查 GitHub 官方最新正式版本。在空闲且为官方 Git/tarball 安装时，自动安装官方 Release 的 tarball。可在设置中关闭或开启自动更新。
+- **手动更新：**同一卡片的**检查更新**和**立即更新**按钮可手动检查、安装。更新检查只访问 GitHub API，不会发送店铺或执行数据。
+- v1.9.0 及更早版本没有更新功能，需要手动更新到 v1.10.0 一次。
 
 ## 开启真实下单前
 

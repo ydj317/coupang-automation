@@ -36,15 +36,15 @@ Windows의 **站斧(ZhanFu) 점포 브라우저**를 이용해 쿠팡에서 상�
 3. 패키지 입력란에 아래 주소를 붙여넣고 **Install**을 누릅니다.
 
    ```text
-   github:ydj317/coupang-automation#v1.9.0
+   github:ydj317/coupang-automation#v1.10.0
    ```
 
    특정 버전을 고정하지 않고 `main`의 최신 변경을 따라가려면 `github:ydj317/coupang-automation`을 입력합니다. 재현 가능한 설치를 위해 릴리스 태그를 붙인 주소를 권장합니다.
 4. 설치가 끝나면 왼쪽 사이드바에 **쿠팡 자동화**가 나타납니다. 보이지 않으면 해당 플러그인을 활성화한 뒤 DSH를 새로고침합니다.
 
-에이전트에 맡길 때는 `plugin_manager`의 `install_bundle`에 `target: "github:ydj317/coupang-automation#v1.9.0"`을 전달하면 됩니다.
+에이전트에 맡길 때는 `plugin_manager`의 `install_bundle`에 `target: "github:ydj317/coupang-automation#v1.10.0"`을 전달하면 됩니다.
 
-> GitHub 주소 설치는 v1.8.0부터 `pnpm`에서 확인했으며, v1.9.0은 주문서 상태 검증·캡처 폴백 회귀 테스트를 포함합니다.
+> GitHub 주소 설치는 v1.8.0부터 `pnpm`에서 확인했습니다. v1.10.0은 점포 목록 자동 동기화와 자동·수동 업데이트를 포함합니다.
 
 > **`git`을 찾지 못한다는 오류(`ERR_PNPM_GIT_RESOLVE_FAILED`, `'git' is not recognized`)가 나오면** Git for Windows를 설치하거나, 아래 **Git 없이 tarball로 설치**하는 주소를 대신 입력하세요. `git config`로 SSH 주소를 바꾸는 방법은 이 오류의 해결책이 아닙니다.
 
@@ -53,10 +53,10 @@ Windows의 **站斧(ZhanFu) 점포 브라우저**를 이용해 쿠팡에서 상�
 Git이 설치되지 않았거나 `git` 명령이 PATH에 없는 PC에서는 **Add plugin** 입력란에 아래 주소를 붙여넣으세요. GitHub Releases에서 npm 패키지 파일을 HTTPS로 직접 받으므로 `git` 실행 파일이 필요하지 않습니다.
 
 ```text
-https://github.com/ydj317/coupang-automation/releases/download/v1.9.0/local-coupang-automation-1.9.0.tgz
+https://github.com/ydj317/coupang-automation/releases/download/v1.10.0/local-coupang-automation-1.10.0.tgz
 ```
 
-`git`을 PATH에서 제거한 환경에서 `pnpm 11.21.0`으로 이 주소의 설치와 1.9.0 코드 포함을 확인했습니다. Git 주소가 아닌 일반 HTTPS 주소이므로 DSH의 **Registry** 선택은 기본값 그대로 두고 설치하면 됩니다.
+`git`을 PATH에서 제거한 환경에서도 HTTPS tarball 설치는 성공했습니다. Git 주소가 아닌 일반 HTTPS 주소이므로 DSH의 **Registry** 선택은 기본값 그대로 두고 설치하면 됩니다.
 
 ### 폴더로 설치 (개발·로컬 수정용)
 
@@ -94,7 +94,7 @@ git clone https://github.com/ydj317/coupang-automation.git
 2. 그 값이 없으면 `%USERPROFILE%\.dsh\coupang-automation\stores.csv`
    (`COUPANG_RUNS_DIR`를 지정한 경우에는 그 상위 폴더의 `stores.csv`)
 
-`data/stores.example.csv`는 형식만 보여 주는 가상의 예시입니다. 복사해서 본인 점포 정보로 바꾸거나 站斧에서 내려받은 점포 목록을 사용하세요.
+`data/stores.example.csv`는 형식만 보여 주는 가상의 예시입니다. 복사해서 본인 점포 정보로 바꾸거나 站斧에서 내려받은 점포 목록을 사용하세요. **v1.10.0부터는 아래의 자동 동기화를 사용하면 CSV를 직접 만들지 않아도 됩니다.**
 
 ```csv
 mall_id,mall_name,platform_name,ip_address,mall_account,remark,created_at,updated_at,ip_bound
@@ -146,6 +146,30 @@ v1.9.0부터는 주문서 URL이 열렸다는 것만으로 성공 처리하지 �
 
 이 기능은 **미리 정의된 실행 중 자동 복구**입니다. AI가 플러그인 소스코드를 스스로 고쳐 배포하는 자동 수정은 포함하지 않습니다. 실패 알림을 받은 DSH 에이전트가 원인을 분석해 수정·재실행하는 단계는 사용자의 DSH 권한과 승인 정책을 따릅니다.
 
+## 站斧 점포 목록 자동 동기화
+
+v1.10.0부터는 사용자가 CSV를 만들지 않아도 站斧가 로그인한 PC에 저장한 **전체 점포 캐시**(`%LOCALAPPDATA%\zhanfu\mall_list.json`)를 읽어 점포명 검색을 자동으로 채웁니다.
+
+- 플러그인 시작 시, 站斧 연결 상태 확인 시, 점포 검색 시 자동으로 갱신합니다.
+- 공통설정의 **환경 정보 → 站斧 점포 목록 새로고침** 버튼으로 즉시 다시 읽을 수 있습니다.
+- 수동 CSV가 있으면 자동 목록과 병합하며, 같은 점포 ID는 수동 CSV의 값이 우선합니다.
+- 자동 목록은 이 PC의 플러그인 메모리에서만 사용하며 GitHub나 외부 서버로 전송하지 않습니다.
+- 站斧에 아직 로그인 전이거나 캐시 파일이 없으면 목록 수가 0일 수 있습니다. 이때 점포 ID를 직접 입력하거나 站斧 로그인 후 **점포 목록 새로고침**을 누르세요.
+- `ZHANFU_MALL_LIST_FILE` 환경 변수로 캐시 경로를 직접 지정할 수도 있습니다.
+
+## 플러그인 업데이트
+
+**v1.10.0부터** 공식 GitHub 저장소의 최신 정식 릴리스를 확인해 자동 업데이트합니다. 새로 설치하는 사용자는 기본값이 자동 업데이트 켜짐입니다.
+
+- 플러그인 시작 약 15초 뒤와 이후 6시간마다 GitHub Releases를 확인합니다.
+- 자동화 실행이나 站斧 재시작 중이 아니고, 공식 Git 주소 또는 공식 릴리스 tarball로 설치된 경우에만 새 버전을 설치합니다.
+- 공식 릴리스의 `local-coupang-automation-<버전>.tgz` 자산만 허용하며 초안·사전 릴리스는 자동 설치하지 않습니다.
+- **공통설정 → 플러그인 업데이트**에서 **자동 업데이트**를 끄거나 켤 수 있고, **업데이트 확인**·**지금 업데이트** 버튼으로 수동 확인·설치할 수 있습니다.
+- 로컬 폴더(`link:`) 개발 설치본은 자동으로 덮어쓰지 않습니다.
+- 업데이트 확인 시 GitHub API에 접속합니다. 점포 목록·실행 기록·계정 정보는 업데이트 요청에 포함하지 않습니다.
+
+> **v1.9.0 이하에서 올라오는 사용자는 이번 v1.10.0만 한 번 수동으로 갱신해야 합니다.** v1.9.0에는 업데이트 기능 자체가 없기 때문입니다. v1.10.0을 설치한 뒤부터는 위 자동 업데이트와 설정의 수동 버튼을 사용할 수 있습니다.
+
 ## 실제 주문 기능을 켤 때
 
 **주문까지 진행(무통장입금)** 은 새 설치에서 꺼져 있습니다. 이 기능이 필요한 사용자만 다음을 이해하고 직접 켜세요.
@@ -170,7 +194,7 @@ v1.9.0부터는 주문서 URL이 열렸다는 것만으로 성공 처리하지 �
 | `logs/zhanfu-restart.log` | 站斧 재시작 진단 로그 |
 
 - **실행 로그·캡처·DB에는 주문번호, 입금 계좌, 배송지, 로그인된 화면 내용 등 민감한 정보가 들어갈 수 있습니다.** 공개 이슈, 스크린샷, ZIP 등에 그대로 첨부하지 마세요.
-- 플러그인은 별도의 분석·광고 서버로 데이터를 보내지 않습니다. 站斧 로컬 API와 쿠팡 웹페이지, 그리고 DSH가 제공하는 로컬 기능을 사용합니다.
+- 플러그인은 별도의 분석·광고 서버로 데이터를 보내지 않습니다. 站斧 로컬 API와 로컬 점포 캐시, 쿠팡 웹페이지, DSH의 로컬 기능을 사용하며, 업데이트 확인 때만 GitHub Releases API에 접속합니다.
 - 실행이 실패하면 플러그인은 원인 확인을 돕기 위해 실행 ID, 점포, 단계, 오류 메시지·힌트, 로그 경로, 캡처 폴더를 **현재 DSH 대화 세션에 알림으로 전달**할 수 있습니다. 이 알림을 처리할 때의 모델 호출은 사용자의 DSH 설정과 제공자 정책을 따릅니다.
 - 불필요한 실행 기록은 **결과정보 → 전체 삭제**로 지울 수 있습니다. 백업이나 공유 전에는 데이터 폴더 전체를 개인정보로 취급하세요.
 - 이 저장소의 `data/stores.example.csv`에는 가상의 점포만 들어 있습니다. 실제 개인 점포 목록, 주문 기록, 자격 증명은 저장소에 커밋하지 마세요.
@@ -225,7 +249,7 @@ npm test
 
 This is a Windows-only DeepSeek Harness plugin for Coupang automation through 站斧 (ZhanFu) store browsers. **Fresh installs stop at checkout and never submit payment.** Real bank-transfer ordering is available only after you explicitly enable **Continue to order (bank transfer)** in settings.
 
-1. Open DSH's **Plugins → Add plugin** and enter `github:ydj317/coupang-automation#v1.9.0` (or `github:ydj317/coupang-automation` to follow `main`). Alternatively, clone this repository and choose its folder.
+1. Open DSH's **Plugins → Add plugin** and enter `github:ydj317/coupang-automation#v1.10.0` (or `github:ydj317/coupang-automation` to follow `main`). Alternatively, clone this repository and choose its folder.
 2. Run 站斧 in WebDriver HTTP mode and ensure the store browser is logged in to Coupang.
 3. Optionally place your own `mall_id,mall_name,...` CSV at `%USERPROFILE%\.dsh\coupang-automation\stores.csv` or point `COUPANG_STORES_CSV` to it. No private store catalog is shipped; you can also enter a numeric store ID directly.
 4. Open **Coupang automation** in the sidebar. Read [README.en.md](README.en.md) for the full English guide.

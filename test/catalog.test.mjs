@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { writeFileSync } from 'node:fs'
 import test from 'node:test'
 import { startPlugin } from '../testing/harness.mjs'
 
@@ -30,4 +31,20 @@ test('a user-supplied catalog is loaded from COUPANG_STORES_CSV and remains sear
   assert.equal(numericName.status, 200)
   assert.equal(numericName.json.items.length, 1)
   assert.equal(numericName.json.items[0].id, '9000003', 'name match should win for a numeric store name')
+
+  writeFileSync(app.zhanfuMallListFile, JSON.stringify({
+    updated_at: '2026-12-24 12:00:00',
+    mall_list: [
+      { mall_id: 9000001, mall_name: 'zhanfu-name-should-not-override-manual', platform_name: 'Coupang', mall_account: 'zhanfu-a' },
+      { mall_id: 9000004, mall_name: 'zhanfu-only-store', platform_name: 'Coupang', mall_account: 'zhanfu-d' },
+    ],
+  }), 'utf8')
+  const merged = await app.post('/api/stores/refresh')
+  assert.equal(merged.json.total, 4)
+  assert.equal(merged.json.sync.autoCount, 2)
+  assert.equal(merged.json.sync.manualCount, 3)
+  const mergedManual = await app.get('/api/stores?q=9000001&limit=10')
+  assert.equal(mergedManual.json.items[0].name, 'demo-store-1', 'manual CSV fields take priority over the auto catalog')
+  const mergedAuto = await app.get('/api/stores?q=zhanfu-only&limit=10')
+  assert.equal(mergedAuto.json.items[0].id, '9000004')
 })

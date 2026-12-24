@@ -1,8 +1,8 @@
 {
   "name": "@local/coupang-automation",
-  "version": "1.9.0",
+  "version": "1.10.0",
   "private": true,
-  "description": "Adds a Coupang automation panel to DeepSeek Harness for Windows and 站斧 store browsers. Finds a product by keyword, product number and item number, adds it to the cart and stops at checkout by default. Validates that the checkout actually rendered, retries with page reloads and a CDP screenshot fallback, and records recovery diagnostics. Real bank-transfer ordering is available only after explicit opt-in.",
+  "description": "Adds a Coupang automation panel to DeepSeek Harness for Windows and 站斧 store browsers. Synchronizes the user's ZhanFu store list automatically, finds a product by keyword, product number and item number, and validates the rendered checkout with bounded recovery. Includes automatic and manual plugin updates from official GitHub releases. Real bank-transfer ordering is available only after explicit opt-in.",
   "type": "module",
   "exports": {
     ".": "./index.js",

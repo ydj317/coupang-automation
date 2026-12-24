@@ -11,7 +11,7 @@ A DeepSeek Harness (DSH) plugin for Windows that uses a **站斧 (ZhanFu) store 
 Open DSH's **Plugins → Add plugin**, paste this Git address, and press **Install**:
 
 ```text
-github:ydj317/coupang-automation#v1.9.0
+github:ydj317/coupang-automation#v1.10.0
 ```
 
 Use `github:ydj317/coupang-automation` to follow `main`. For local source modifications, clone the repository and choose that folder instead.
@@ -19,7 +19,7 @@ Use `github:ydj317/coupang-automation` to follow `main`. For local source modifi
 If Git is missing (`ERR_PNPM_GIT_RESOLVE_FAILED` / `'git' is not recognized`), install Git for Windows or paste the release tarball URL instead:
 
 ```text
-https://github.com/ydj317/coupang-automation/releases/download/v1.9.0/local-coupang-automation-1.9.0.tgz
+https://github.com/ydj317/coupang-automation/releases/download/v1.10.0/local-coupang-automation-1.10.0.tgz
 ```
 
 ## Requirements
@@ -91,6 +91,13 @@ The **Results** tab shows history, failure hints, order/deposit details and scre
 - On failure, `error.json` records checkout state, recovery events and saved captures; the DSH notice includes its path and a diagnostic summary.
 
 These are bounded runtime recovery rules. The plugin does not autonomously rewrite and republish its own source code; any AI-driven fix follows your DSH permissions and approval policy.
+
+## Store synchronization and updates
+
+- **Store catalog:** v1.10.0 reads ZhanFu's local `%LOCALAPPDATA%\zhanfu\mall_list.json` cache and fills name search automatically. It syncs at startup, during connection checks and on searches; **Settings → Refresh stores** forces a reload. An optional CSV is merged with manual values taking priority. Store data remains local.
+- **Automatic updates:** about 15 seconds after startup and every six hours, the plugin checks the latest stable official GitHub release. While idle, official Git/tarball installs update automatically from the official release tarball. **Settings → Plugin updates** lets you turn automatic updates off or on.
+- **Manual updates:** **Check for updates** and **Update now** live on the same card. Update checks contact the GitHub API only; no store or run data is sent.
+- v1.9.0 and earlier have no updater, so updating to v1.10.0 once manually is required.
 
 ## If you enable real ordering
 

@@ -7,17 +7,33 @@ import { join } from 'node:path'
  * Boot the real plugin host half against a temporary data directory and a loopback
  * HTTP server. Nothing here starts 站斧, opens Coupang or places an order.
  */
-export async function startPlugin({ storesCsv } = {}) {
+export async function startPlugin({ storesCsv, updateFeed, services } = {}) {
   const dataRoot = mkdtempSync(join(tmpdir(), 'coupang-automation-test-'))
   const previousEnv = {
     runs: process.env.COUPANG_RUNS_DIR,
     db: process.env.COUPANG_DB_FILE,
     csv: process.env.COUPANG_STORES_CSV,
+    mallList: process.env.ZHANFU_MALL_LIST_FILE,
+    updateFeed: process.env.COUPANG_UPDATE_FEED,
+  }
+  const envNames = {
+    runs: 'COUPANG_RUNS_DIR', db: 'COUPANG_DB_FILE', csv: 'COUPANG_STORES_CSV',
+    mallList: 'ZHANFU_MALL_LIST_FILE', updateFeed: 'COUPANG_UPDATE_FEED',
+  }
+  const restoreEnv = () => {
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[envNames[key]]
+      else process.env[envNames[key]] = value
+    }
   }
 
   try {
     process.env.COUPANG_RUNS_DIR = join(dataRoot, 'runs')
     delete process.env.COUPANG_DB_FILE
+    const zhanfuMallListFile = join(dataRoot, 'zhanfu-mall.json')
+    process.env.ZHANFU_MALL_LIST_FILE = zhanfuMallListFile
+    if (updateFeed === undefined) delete process.env.COUPANG_UPDATE_FEED
+    else process.env.COUPANG_UPDATE_FEED = updateFeed
     if (storesCsv === undefined) {
       delete process.env.COUPANG_STORES_CSV
     } else {
@@ -43,7 +59,7 @@ export async function startPlugin({ storesCsv } = {}) {
         if (typeof dispose === 'function') cleanups.push(dispose)
       },
       on() { return () => {} },
-      get() { return undefined },
+      get(name) { return services?.[name] },
       logger: { info() {}, warn() {} },
     }
 
@@ -83,11 +99,7 @@ export async function startPlugin({ storesCsv } = {}) {
       for (const cleanup of cleanups.reverse()) {
         try { cleanup() } catch { /* best effort while shutting down */ }
       }
-      for (const [key, value] of Object.entries(previousEnv)) {
-        const name = { runs: 'COUPANG_RUNS_DIR', db: 'COUPANG_DB_FILE', csv: 'COUPANG_STORES_CSV' }[key]
-        if (value === undefined) delete process.env[name]
-        else process.env[name] = value
-      }
+      restoreEnv()
       await new Promise((resolveDelay) => setTimeout(resolveDelay, 50))
       rmSync(dataRoot, { recursive: true, force: true })
     }
@@ -95,17 +107,14 @@ export async function startPlugin({ storesCsv } = {}) {
     return {
       base,
       dataRoot,
+      zhanfuMallListFile,
       close,
       get: (path) => request('GET', path),
       put: (path, body) => request('PUT', path, body),
       post: (path, body) => request('POST', path, body),
     }
   } catch (error) {
-    for (const [key, value] of Object.entries(previousEnv)) {
-      const name = { runs: 'COUPANG_RUNS_DIR', db: 'COUPANG_DB_FILE', csv: 'COUPANG_STORES_CSV' }[key]
-      if (value === undefined) delete process.env[name]
-      else process.env[name] = value
-    }
+    restoreEnv()
     rmSync(dataRoot, { recursive: true, force: true })
     throw error
   }

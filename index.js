@@ -32,6 +32,11 @@ const RUNS_ROOT = process.env.COUPANG_RUNS_DIR || join(DATA_ROOT, 'runs')
 const STORE_CSV = process.env.COUPANG_STORES_CSV
   ? resolve(process.env.COUPANG_STORES_CSV)
   : join(DATA_ROOT, 'stores.csv')
+const PLUGIN_PACKAGE = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8'))
+const PLUGIN_NAME = PLUGIN_PACKAGE.name
+const PLUGIN_VERSION = PLUGIN_PACKAGE.version
+const UPDATE_REPO = 'ydj317/coupang-automation'
+const UPDATE_API_URL = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`
 const REQUESTS_FILE = join(DATA_ROOT, 'requests.json')
 const SETTINGS_FILE = join(DATA_ROOT, 'settings.json')
 const PLAN_FILE = join(DATA_ROOT, 'plan.json')
@@ -52,6 +57,7 @@ const DEFAULT_SETTINGS = {
   api_port: 12678,
   concurrency: 2,
   zhanfu_exe: DEFAULT_ZHANFU_EXE,
+  auto_update: true,
 }
 
 const PLAYWRIGHT_VERSION = (() => {
@@ -136,6 +142,94 @@ function parseCsv(text) {
   return rows
 }
 
+function normalizeStoreRecord(record) {
+  const id = String(record?.mall_id ?? record?.id ?? '').trim()
+  if (!id) return null
+  const ip = String(record?.ip_address ?? record?.ip ?? '').trim()
+  const rawBound = record?.ip_bound
+  const ipBound = rawBound === undefined || rawBound === null || rawBound === ''
+    ? Boolean(ip)
+    : /^(?:y|yes|true|1)$/i.test(String(rawBound).trim())
+  return {
+    id,
+    name: String(record?.mall_name ?? record?.name ?? '').trim() || id,
+    platform: String(record?.platform_name ?? record?.platform ?? '').trim(),
+    account: String(record?.mall_account ?? record?.account ?? '').trim(),
+    ip,
+    ipBound,
+  }
+}
+
+function sortStores(stores) {
+  return stores.sort((a, b) => Number(b.ipBound) - Number(a.ipBound) || a.name.localeCompare(b.name, 'ko'))
+}
+
+function mergeStores(...groups) {
+  const byId = new Map()
+  for (const group of groups) {
+    for (const store of group ?? []) {
+      if (!store?.id) continue
+      const previous = byId.get(store.id)
+      if (!previous) {
+        byId.set(store.id, store)
+        continue
+      }
+      const merged = { ...previous }
+      for (const key of ['name', 'platform', 'account', 'ip']) {
+        if (store[key]) merged[key] = store[key]
+      }
+      merged.ipBound = Boolean(store.ipBound || previous.ipBound)
+      byId.set(store.id, merged)
+    }
+  }
+  return sortStores([...byId.values()])
+}
+
+function zhanfuMallListCandidates() {
+  const candidates = []
+  if (process.env.ZHANFU_MALL_LIST_FILE) return [resolve(process.env.ZHANFU_MALL_LIST_FILE)]
+  const localAppData = process.env.LOCALAPPDATA || join(os.homedir(), 'AppData', 'Local')
+  if (localAppData) candidates.push(join(localAppData, 'zhanfu', 'mall_list.json'))
+  if (process.env.APPDATA) candidates.push(join(process.env.APPDATA, 'ZhanFu', 'mall_list.json'))
+  return [...new Set(candidates)]
+}
+
+/**
+ * 站斧는 로그인한 PC의 %LOCALAPPDATA%\zhanfu\mall_list.json에 전체 점포 캐시를 둔다.
+ * 이 파일을 읽기 전용으로 동기화하며, 점포명·계정·IP는 플러그인 저장소/로그로 내보내지 않는다.
+ */
+function readZhanfuMallList() {
+  const candidates = zhanfuMallListCandidates()
+  let lastMissing = null
+  for (const file of candidates) {
+    let text
+    try {
+      text = readFileSync(file, 'utf8').replace(/^\uFEFF/, '')
+    } catch (error) {
+      if (error?.code === 'ENOENT') { lastMissing = error; continue }
+      throw error
+    }
+    let data
+    try {
+      data = JSON.parse(text)
+    } catch {
+      throw new Error(`站斧 점포 캐시를 해석하지 못했습니다: ${file}`)
+    }
+    const raw = Array.isArray(data) ? data : data?.mall_list
+    if (!Array.isArray(raw)) throw new Error(`站斧 점포 캐시에 mall_list 배열이 없습니다: ${file}`)
+    const stores = raw.map(normalizeStoreRecord).filter(Boolean)
+    return {
+      file,
+      stamp: `${statSync(file).mtimeMs}:${statSync(file).size}`,
+      updatedAt: String(data?.updated_at ?? ''),
+      stores: sortStores(stores),
+    }
+  }
+  const error = lastMissing ?? new Error('站斧 점포 캐시를 찾지 못했습니다.')
+  error.code = 'ENOENT'
+  throw error
+}
+
 function loadStores() {
   let text
   try {
@@ -154,16 +248,63 @@ function loadStores() {
   for (const row of rows) {
     const id = String(row[at.mall_id] ?? '').trim()
     if (!id) continue
-    stores.push({
-      id,
-      name: String(row[at.mall_name] ?? '').trim(),
-      platform: String(row[at.platform_name] ?? '').trim(),
-      account: String(row[at.mall_account] ?? '').trim(),
-      ip: String(row[at.ip_address] ?? '').trim(),
-      ipBound: String(row[at.ip_bound] ?? '').trim().toUpperCase() === 'Y',
+    const store = normalizeStoreRecord({
+      mall_id: id,
+      mall_name: row[at.mall_name],
+      platform_name: row[at.platform_name],
+      mall_account: row[at.mall_account],
+      ip_address: row[at.ip_address],
+      ip_bound: row[at.ip_bound],
     })
+    if (store) stores.push(store)
   }
-  return stores.sort((a, b) => Number(b.ipBound) - Number(a.ipBound) || a.name.localeCompare(b.name, 'ko'))
+  return sortStores(stores)
+}
+
+function syncZhanfuStores(jobContext, { force = false, throttleMs = 5000 } = {}) {
+  const now = Date.now()
+  if (!force && jobContext.storeSyncAttemptAt && now - jobContext.storeSyncAttemptAt < throttleMs) return jobContext.storeSync
+  jobContext.storeSyncAttemptAt = now
+  try {
+    const catalog = readZhanfuMallList()
+    if (!force && jobContext.zhanfuCatalogStamp === catalog.stamp && jobContext.storeSyncLastOk) {
+      jobContext.storeSync = { ...jobContext.storeSync, at: now, stale: false }
+      return jobContext.storeSync
+    }
+    jobContext.autoStores = catalog.stores
+    jobContext.stores = mergeStores(catalog.stores, jobContext.manualStores)
+    jobContext.zhanfuCatalogStamp = catalog.stamp
+    jobContext.storeSyncLastOk = true
+    jobContext.storeSync = {
+      ok: true,
+      at: now,
+      autoCount: catalog.stores.length,
+      manualCount: jobContext.manualStores.length,
+      totalCount: jobContext.stores.length,
+      updatedAt: catalog.updatedAt,
+      stale: false,
+      error: '',
+    }
+    jobContext.ctx?.logger?.info?.(`coupang-automation: 站斧 점포 ${catalog.stores.length}개를 자동 동기화했습니다.`)
+  } catch (error) {
+    const missing = error?.code === 'ENOENT'
+    const failed = !missing && jobContext.storeSyncLastError !== String(error?.message ?? error)
+    jobContext.storeSyncLastOk = false
+    jobContext.storeSyncLastError = String(error?.message ?? error)
+    jobContext.storeSync = {
+      ok: false,
+      pending: missing,
+      at: now,
+      autoCount: jobContext.autoStores.length,
+      manualCount: jobContext.manualStores.length,
+      totalCount: jobContext.stores.length,
+      updatedAt: jobContext.storeSync?.updatedAt ?? '',
+      stale: Boolean(jobContext.autoStores.length),
+      error: missing ? '站斧 점포 목록을 아직 찾지 못했습니다. 站斧에 로그인한 뒤 다시 확인하세요.' : String(error?.message ?? error),
+    }
+    if (failed) jobContext.ctx?.logger?.warn?.(new Error(`coupang-automation: ${jobContext.storeSync.error}`))
+  }
+  return jobContext.storeSync
 }
 
 function loadJson(file, fallback) {
@@ -212,6 +353,7 @@ function normalizeSettings(input) {
     api_port: apiPort,
     concurrency,
     zhanfu_exe: zhanfuExe,
+    auto_update: source.auto_update !== false,
   }
 }
 
@@ -1619,6 +1761,214 @@ function collectRuns(jobContext, limit = MAX_HISTORY) {
     .slice(0, limit)
 }
 
+/* ── update check / opt-in self-update ───────────────────────────────────── */
+
+const UPDATE_CHECK_TTL_MS = 10 * 60 * 1000
+const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000
+const UPDATE_INITIAL_DELAY_MS = 15000
+
+export function compareVersions(a, b) {
+  const parse = (value) => {
+    const match = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(value ?? '').trim())
+    if (!match) return null
+    return { nums: [Number(match[1]), Number(match[2]), Number(match[3])], pre: match[4] ?? '' }
+  }
+  const left = parse(a)
+  const right = parse(b)
+  if (!left || !right) return null
+  for (let index = 0; index < 3; index += 1) {
+    if (left.nums[index] !== right.nums[index]) return left.nums[index] > right.nums[index] ? 1 : -1
+  }
+  if (left.pre === right.pre) return 0
+  if (!left.pre) return 1
+  if (!right.pre) return -1
+  return left.pre.localeCompare(right.pre, 'en', { numeric: true })
+}
+
+export function parseReleaseInfo(release) {
+  if (!release || typeof release !== 'object') throw new Error('GitHub 릴리스 응답이 비어 있습니다.')
+  if (release.draft || release.prerelease) throw new Error('초안 또는 사전 릴리스는 자동 업데이트하지 않습니다.')
+  const tag = String(release.tag_name ?? '').trim()
+  const version = tag.replace(/^v/, '')
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`지원하지 않는 릴리스 태그입니다: ${tag || '(없음)'}`)
+  const assetName = `local-coupang-automation-${version}.tgz`
+  const asset = Array.isArray(release.assets) ? release.assets.find((entry) => entry?.name === assetName) : null
+  if (!asset?.browser_download_url) throw new Error(`릴리스에서 ${assetName} 설치 파일을 찾지 못했습니다.`)
+  const feed = process.env.COUPANG_UPDATE_FEED || UPDATE_API_URL
+  const allowedPrefix = process.env.COUPANG_UPDATE_FEED
+    ? `${new URL(feed).origin}/`
+    : `https://github.com/${UPDATE_REPO}/releases/download/`
+  if (!String(asset.browser_download_url).startsWith(allowedPrefix)) throw new Error('업데이트 파일 주소가 공식 릴리스 주소가 아닙니다.')
+  return {
+    version,
+    tag,
+    releaseUrl: String(release.html_url ?? ''),
+    assetUrl: String(asset.browser_download_url),
+    assetName,
+    publishedAt: String(release.published_at ?? ''),
+  }
+}
+
+async function fetchLatestRelease() {
+  const feed = process.env.COUPANG_UPDATE_FEED || UPDATE_API_URL
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12000)
+  try {
+    const response = await fetch(feed, {
+      headers: {
+        accept: 'application/vnd.github+json',
+        'user-agent': `coupang-automation-dsh/${PLUGIN_VERSION}`,
+      },
+      signal: controller.signal,
+    })
+    if (!response.ok) throw new Error(`업데이트 확인 실패 (GitHub HTTP ${response.status})`)
+    return parseReleaseInfo(await response.json())
+  } catch (error) {
+    if (error?.name === 'AbortError') throw new Error('업데이트 확인 시간 초과')
+    throw error
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function updateSnapshot(jobContext) {
+  return {
+    ...jobContext.updateState,
+    installedVersion: jobContext.updateState.installedVersion || PLUGIN_VERSION,
+    autoUpdate: jobContext.settings.auto_update !== false,
+    active: activeRunCount(jobContext),
+  }
+}
+
+function checkForUpdate(jobContext, { force = false } = {}) {
+  if (jobContext.updateCheckPromise) return jobContext.updateCheckPromise
+  const now = Date.now()
+  const state = jobContext.updateState
+  if (!force && state.lastCheckedAt && now - state.lastCheckedAt < UPDATE_CHECK_TTL_MS) return Promise.resolve(updateSnapshot(jobContext))
+  const run = (async () => {
+    state.checking = true
+    state.lastError = ''
+    try {
+      const latest = await fetchLatestRelease()
+      // 설치 직후 HMR이 아직 이전 모듈을 유지하는 짧은 순간에도 같은 버전을 반복 설치하지 않는다.
+      const comparison = compareVersions(latest.version, state.installedVersion || PLUGIN_VERSION)
+      if (comparison === null) throw new Error('버전 형식을 비교하지 못했습니다.')
+      state.latestVersion = latest.version
+      state.releaseUrl = latest.releaseUrl
+      state.assetUrl = latest.assetUrl
+      state.assetName = latest.assetName
+      state.publishedAt = latest.publishedAt
+      state.available = comparison > 0
+      state.lastCheckedAt = Date.now()
+    } catch (error) {
+      state.lastError = String(error?.message ?? error)
+    } finally {
+      state.checking = false
+    }
+    return updateSnapshot(jobContext)
+  })()
+  jobContext.updateCheckPromise = run
+  return run.finally(() => { if (jobContext.updateCheckPromise === run) jobContext.updateCheckPromise = null })
+}
+
+function hasRunningAutomation(jobContext) {
+  const runningJob = [...jobContext.jobs.values()].some((job) => ['queued', 'running', 'cancelling'].includes(job.status))
+  return runningJob || jobContext.batch?.status === 'running' || jobContext.zhanfuRestart?.status === 'running'
+}
+
+async function canAutoUpdate(jobContext) {
+  try {
+    const manager = jobContext.ctx?.get?.('pluginManager')
+    if (typeof manager?.listBundles !== 'function') return false
+    const bundles = await manager.listBundles({ names: [PLUGIN_NAME] })
+    const bundle = Array.isArray(bundles) ? bundles.find((entry) => entry?.name === PLUGIN_NAME) : null
+    const source = String(bundle?.source ?? '')
+    // 로컬 link:/file: 개발 복사본은 자동으로 덮어쓰지 않는다. 공식 Git/tarball 설치만 자동 갱신한다.
+    return source.startsWith(`github:${UPDATE_REPO}`)
+      || source.includes(`github.com/${UPDATE_REPO}/`)
+      || source.includes(`github.com/${UPDATE_REPO}.git`)
+  } catch {
+    return false
+  }
+}
+
+function applyAvailableUpdate(jobContext, { manual = false } = {}) {
+  if (jobContext.updateApplyPromise) return jobContext.updateApplyPromise
+  const run = (async () => {
+    const state = jobContext.updateState
+    if (hasRunningAutomation(jobContext)) {
+      if (manual) throw new HttpError(409, '자동화 실행 중에는 업데이트할 수 없습니다.', '실행이 끝난 뒤 다시 시도하세요.')
+      return updateSnapshot(jobContext)
+    }
+    if (state.applying) return updateSnapshot(jobContext)
+    if (!state.available || !state.assetUrl || !state.latestVersion) return updateSnapshot(jobContext)
+    if (!manual && !(await canAutoUpdate(jobContext))) {
+      state.lastError = '로컬 개발 설치본은 자동 업데이트하지 않습니다. 수동으로 업데이트해 주세요.'
+      return updateSnapshot(jobContext)
+    }
+    const manager = jobContext.ctx?.get?.('pluginManager')
+    if (typeof manager?.installBundle !== 'function') {
+      state.lastError = 'DSH 플러그인 관리자를 사용할 수 없어 업데이트하지 못했습니다.'
+      return updateSnapshot(jobContext)
+    }
+    state.applying = true
+    state.lastError = ''
+    state.lastAppliedVersion = ''
+    try {
+      const targetVersion = state.latestVersion
+      const result = await manager.installBundle(state.assetUrl, {
+        requestId: randomUUID(),
+        expected: { name: PLUGIN_NAME, version: targetVersion },
+      })
+      if (result?.application === 'applied' || result?.application === 'restart-required') {
+        state.installedVersion = targetVersion
+        state.lastAppliedVersion = targetVersion
+        state.lastAppliedAt = Date.now()
+        state.available = false
+        state.lastResult = { application: result.application, stage: result.stage, version: result.version || targetVersion }
+      } else {
+        state.lastError = result?.error?.diagnostic || result?.error?.code || `업데이트를 적용하지 못했습니다 (${result?.application || 'unknown'}).`
+        state.lastResult = { application: result?.application || 'failed', stage: result?.stage || '' }
+      }
+    } catch (error) {
+      state.lastError = String(error?.message ?? error)
+    } finally {
+      state.applying = false
+    }
+    return updateSnapshot(jobContext)
+  })()
+  jobContext.updateApplyPromise = run
+  return run.finally(() => { if (jobContext.updateApplyPromise === run) jobContext.updateApplyPromise = null })
+}
+
+async function autoUpdateTick(jobContext) {
+  if (!jobContext.settings.auto_update || hasRunningAutomation(jobContext)) return updateSnapshot(jobContext)
+  const info = await checkForUpdate(jobContext)
+  if (info.available && jobContext.settings.auto_update && !hasRunningAutomation(jobContext)) {
+    return applyAvailableUpdate(jobContext, { manual: false })
+  }
+  return info
+}
+
+function startUpdateScheduler(jobContext) {
+  const manager = jobContext.ctx?.get?.('pluginManager')
+  if (typeof manager?.installBundle !== 'function') return () => {}
+  let stopped = false
+  const tick = () => {
+    if (stopped) return
+    void autoUpdateTick(jobContext).catch(() => { /* update errors are reported in /api/update */ })
+  }
+  const initial = setTimeout(tick, UPDATE_INITIAL_DELAY_MS)
+  const interval = setInterval(tick, UPDATE_INTERVAL_MS)
+  initial.unref?.()
+  interval.unref?.()
+  return () => {
+    stopped = true
+    clearTimeout(initial)
+    clearInterval(interval)
+  }
+}
+
 /* ── HTTP ────────────────────────────────────────────────────────────────── */
 
 function serveScreenshot(res, job, name) {
@@ -1696,14 +2046,17 @@ async function handleRequest(req, res, jobContext) {
   const method = req.method ?? 'GET'
 
   if (method === 'GET' && rest === '/api/health') {
+    syncZhanfuStores(jobContext)
     const zhanfu = await probeZhanfu(jobContext, Number.parseInt(url.searchParams.get('port') ?? String(jobContext.settings.api_port), 10) || 12678)
     const active = [...jobContext.jobs.values()].filter((job) => ['queued', 'running', 'cancelling'].includes(job.status)).length
     json(res, 200, {
       ok: true,
-      version: 3,
+      version: 4,
       engine: { ok: true, name: 'playwright-core', version: PLAYWRIGHT_VERSION },
       zhanfu,
       stores: jobContext.stores.length,
+      storeSync: jobContext.storeSync,
+      update: updateSnapshot(jobContext),
       active,
       runsRoot: RUNS_ROOT,
     })
@@ -1711,9 +2064,16 @@ async function handleRequest(req, res, jobContext) {
   }
 
   if (method === 'GET' && rest === '/api/stores') {
+    syncZhanfuStores(jobContext)
     const q = url.searchParams.get('q') ?? ''
     const limit = Math.max(1, Math.min(100, Number.parseInt(url.searchParams.get('limit') ?? '50', 10) || 50))
-    json(res, 200, { total: jobContext.stores.length, items: searchStores(jobContext.stores, q, limit) })
+    json(res, 200, { total: jobContext.stores.length, items: searchStores(jobContext.stores, q, limit), sync: jobContext.storeSync })
+    return
+  }
+
+  if (method === 'POST' && rest === '/api/stores/refresh') {
+    const sync = syncZhanfuStores(jobContext, { force: true })
+    json(res, 200, { total: jobContext.stores.length, sync })
     return
   }
 
@@ -1742,6 +2102,7 @@ async function handleRequest(req, res, jobContext) {
     if (took > 3000 || status.partial) {
       zhanfuLog(jobContext, null, `status 느림 ${took}ms (partial=${status.partial}, listening=${status.listening}, webdriver=${webdriver.ok})`)
     }
+    if (webdriver.ok) syncZhanfuStores(jobContext)
     json(res, 200, {
       checkedAt: Date.now(),
       took,
@@ -1750,6 +2111,8 @@ async function handleRequest(req, res, jobContext) {
       active: activeRunCount(jobContext),
       batchRunning: jobContext.batch?.status === 'running',
       restart: jobContext.zhanfuRestart,
+      stores: jobContext.stores.length,
+      storeSync: jobContext.storeSync,
     })
     return
   }
@@ -1762,6 +2125,24 @@ async function handleRequest(req, res, jobContext) {
 
   if (method === 'GET' && rest === '/api/settings') {
     json(res, 200, { settings: jobContext.settings })
+    return
+  }
+
+  if (method === 'GET' && rest === '/api/update') {
+    json(res, 200, { update: updateSnapshot(jobContext) })
+    return
+  }
+
+  if (method === 'POST' && rest === '/api/update/check') {
+    const update = await checkForUpdate(jobContext, { force: true })
+    json(res, 200, { update })
+    return
+  }
+
+  if (method === 'POST' && rest === '/api/update/apply') {
+    let update = await checkForUpdate(jobContext, { force: true })
+    if (update.available) update = await applyAvailableUpdate(jobContext, { manual: true })
+    json(res, 200, { update })
     return
   }
 
@@ -1785,6 +2166,7 @@ async function handleRequest(req, res, jobContext) {
     }
     jobContext.settings = normalizeSettings({ ...jobContext.settings, ...(body.settings ?? body) })
     saveJson(SETTINGS_FILE, jobContext.settings)
+    if (jobContext.settings.auto_update) void autoUpdateTick(jobContext).catch(() => { /* status is exposed by /api/update */ })
     json(res, 200, { settings: jobContext.settings })
     return
   }
@@ -1967,10 +2349,24 @@ async function handleRequest(req, res, jobContext) {
 export function apply(ctx) {
   mkdirSync(RUNS_ROOT, { recursive: true })
   const db = openCoupangDb(DB_FILE)
+  const manualStores = loadStores()
   const jobContext = {
     jobs: new Map(),
     activeByMall: new Map(),
-    stores: loadStores(),
+    manualStores,
+    autoStores: [],
+    stores: manualStores,
+    storeSync: { ok: false, pending: true, at: 0, autoCount: 0, manualCount: manualStores.length, totalCount: manualStores.length, updatedAt: '', stale: false, error: '' },
+    storeSyncAttemptAt: 0,
+    storeSyncLastOk: false,
+    storeSyncLastError: '',
+    zhanfuCatalogStamp: '',
+    updateState: {
+      installedVersion: PLUGIN_VERSION, latestVersion: '', available: false, releaseUrl: '', assetUrl: '',
+      checking: false, applying: false, lastCheckedAt: 0, lastError: '', lastAppliedVersion: '', lastNote: '',
+    },
+    updateCheckPromise: null,
+    updateApplyPromise: null,
     zhanfuCache: null,
     zhanfuRestart: null,
     ctx,
@@ -1982,6 +2378,7 @@ export function apply(ctx) {
     plan: loadJson(PLAN_FILE, { enabled: false, time: '09:00', last_run_date: '' }),
     batch: null,
   }
+  syncZhanfuStores(jobContext, { force: true })
 
   // 기존 JSON/실행 폴더 데이터를 SQLite로 1회 이관한다.
   if (!db.getMeta('legacy_requests')) {
@@ -2004,6 +2401,7 @@ export function apply(ctx) {
   }
 
   const stopScheduler = startScheduler(jobContext, ctx.logger)
+  const stopUpdateScheduler = startUpdateScheduler(jobContext)
 
   // 대화 중인 세션을 기억해 두었다가 실패 알림 대상으로 사용한다.
   try {
@@ -2043,6 +2441,7 @@ export function apply(ctx) {
 
   ctx.effect(() => () => {
     stopScheduler()
+    stopUpdateScheduler()
     if (jobContext.batch?.status === 'running') jobContext.batch.status = 'cancelled'
     disposeRoute()
     for (const job of jobContext.jobs.values()) {
